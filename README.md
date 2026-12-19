@@ -1,4 +1,4 @@
-# GitFree · 0.2.0
+# GitFree · 0.3.0
 
 Servidor Git privado para equipos pequeños. Usa [Forgejo 15 LTS](https://forgejo.org/docs/v15.0/admin/installation/docker/) con SQLite y un volumen Docker. Incluye interfaz web, organizaciones, permisos, incidencias, revisión de cambios, wikis, versiones y Git LFS. Los proyectos se guardan en tu servidor. Este repositorio público contiene la configuración de despliegue.
 

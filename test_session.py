@@ -28,3 +28,21 @@ with sync_playwright() as pw:
     page.locator('#results a').first.wait_for()
     assert 'test' in page.inner_text('#results')
     print('Panel conectado al repositorio de prueba')
+    page.locator('[data-tab="5"]').click()
+    page.click('#template')
+    page.wait_for_timeout(700)
+    print('Plantilla',page.input_value('#body')[:45],page.inner_text('#notice'))
+    page.on('dialog',lambda dialog: dialog.accept())
+    page.fill('#body','Licencia de prueba')
+    page.fill('#write',os.environ['GF_WRITE'])
+    page.click('#commit')
+    page.wait_for_function("document.querySelector('#notice').innerText.includes('Guardado') || document.querySelector('#notice').innerText.includes('rechazó')")
+    print(page.inner_text('#notice'))
+    assert 'Guardado' in page.inner_text('#notice')
+    image=page.evaluate("""()=>{let c=document.createElement('canvas');c.width=c.height=64;c.getContext('2d').fillRect(0,0,64,64);return c.toDataURL().split(',')[1]}""")
+    import base64
+    page.set_input_files('#image',{'name':'icon.png','mimeType':'image/png','buffer':base64.b64decode(image)})
+    page.fill('#write',os.environ['GF_WRITE'])
+    with page.expect_response('**/demo/avatar') as result:
+        page.click('#avatarSave')
+    assert result.value.ok, result.value.status

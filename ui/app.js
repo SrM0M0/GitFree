@@ -41,6 +41,7 @@ $('nav').onclick=e=>{
 };
 async function api(path){
  const res=await fetch('/api/v1'+path,{cache:'no-store',credentials:token?'omit':'same-origin',headers:token?{Authorization:'token '+token}:{},signal:AbortSignal.timeout(20000)});
+ if(res.status===409&&path.includes('/commits?'))return [];
  if(!res.ok)throw Error(String(res.status));
  if(!res.headers.get('content-type')?.includes('json'))throw Error('401');
  return res.json();
@@ -97,7 +98,7 @@ function render(reset=true){
  page=Math.min(page,Math.max(0,Math.ceil(total/per)-1));
  $('list').innerHTML=visible.slice(page*per,(page+1)*per).map(r=>{
   const color=palette[Math.abs(r.id)%palette.length],p=pins.has(r.id);
-  return '<div class="repo"><div class="tile" style="--t:'+color+'">'+esc(r.name.slice(0,2).toUpperCase())+'</div><div class="info"><button data-id="'+r.id+'"><span class="clip">'+esc(r.full_name)+'</span>'+(r.private?icon('lock'):'')+'</button><p>'+esc(r.description||'')+'</p><div class="meta"><span><i class="dot" style="--t:'+palette[Math.max(0,langs.findIndex(([l])=>l===(r.language||'Sin clasificar')))%6]+'"></i>'+esc(r.language||'Sin clasificar')+'</span><span>'+icon('star')+r.stars_count+'</span><span>'+size(r.size)+'</span><time>'+date(r.updated_at)+'</time>'+(r.archived?'Archivado':'')+'</div></div><button aria-label="Favorito local" aria-pressed="'+p+'" class="pin '+(p?'on':'')+'" data-pin="'+r.id+'">'+icon('star')+'</button><a aria-label="Abrir en Forgejo" href="'+esc(base(r))+'">'+icon('arrow')+'</a></div>';
+  return '<div class="repo">'+tile(r,color)+'<div class="info"><button data-id="'+r.id+'"><span class="clip">'+esc(r.full_name)+'</span>'+(r.private?icon('lock'):'')+'</button><p>'+esc(r.description||'')+'</p><div class="meta"><span><i class="dot" style="--t:'+palette[Math.max(0,langs.findIndex(([l])=>l===(r.language||'Sin clasificar')))%6]+'"></i>'+esc(r.language||'Sin clasificar')+'</span><span>'+icon('star')+r.stars_count+'</span><span>'+size(r.size)+'</span><time>'+date(r.updated_at)+'</time>'+(r.archived?'Archivado':'')+'</div></div><button aria-label="Favorito local" aria-pressed="'+p+'" class="pin '+(p?'on':'')+'" data-pin="'+r.id+'">'+icon('star')+'</button><a aria-label="Abrir en Forgejo" href="'+esc(base(r))+'">'+icon('arrow')+'</a></div>';
  }).join('')||'<div class="repo"><p>'+(repos.length?'Sin coincidencias. Prueba otro filtro o marca un favorito.':'Crea o importa tu primer repositorio para empezar.')+'</p></div>';
  $('pager').innerHTML=total>per?'<button data-step="-1" '+(page?'':'disabled')+'>Anterior</button> '+(page+1)+' / '+Math.ceil(total/per)+' <button data-step="1" '+((page+1)*per>=total?'disabled':'')+'>Siguiente</button>':'';
 }
@@ -127,13 +128,14 @@ function detail(r){
   try{await navigator.clipboard.writeText(r[k]);e.target.textContent='Copiado ✓'}
   catch{const input=$('links').querySelector('input');input.hidden=false;input.value=r[k];input.select()}
  };
- const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15']];
+ const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15'],['Proyecto','profile']];
  $('tabs').innerHTML=tabs.map(([t],i)=>'<button data-tab="'+i+'">'+t+'</button>').join('');
  async function show(i){
   const run=++detailSeq;
   [...$('tabs').children].forEach((el,j)=>el.classList.toggle('on',i===j));
   $('results').textContent='Consultando…';
   try{
+   if(i===5){await profile(r,root,run);return}
    const data=await api('/repos'+root+'/'+tabs[i][1]);
    if(run!==detailSeq)return;
    $('results').innerHTML=data.map(v=>{
@@ -149,3 +151,72 @@ function detail(r){
  $('detail').showModal();show(0);
 }
 load();
+
+function tile(r,color){
+ let content=esc(r.name.slice(0,2).toUpperCase());
+ if(r.avatar_url){
+  try{
+   const url=new URL(r.avatar_url,location.origin);
+   if(url.origin===location.origin)content='<img alt="" src="'+esc(url.href)+'">';
+  }catch{}
+ }
+ return '<div class="tile" style="--t:'+color+'">'+content+'</div>';
+}
+async function profile(r,root,run){
+ const prefix='/repos'+root;
+ const [files,langs]=await Promise.all([api(prefix+'/contents').catch(()=>null),api(prefix+'/languages').catch(()=>null)]);
+ if(run!==detailSeq)return;
+ const names=(files||[]).map(f=>f.name);
+ const license=names.find(n=>/^(licen[cs]e|copying)(\..*)?$/i.test(n));
+ const recipes=[['Unity','unity','ProjectSettings'],['Android','android','gradlew'],['Node','node','package.json'],['Rust','rust','Cargo.toml'],['Go','go','go.mod'],['Godot','godot','project.godot'],['Python','python','pyproject.toml'],['.NET','dotnet',names.find(n=>n.endsWith('.csproj'))]].filter(a=>names.includes(a[2]));
+ const bytes=Object.values(langs||{}).reduce((a,b)=>a+b,0);
+ const rows=Object.entries(langs||{}).sort((a,b)=>b[1]-a[1]).map(([lang,num])=>'<div class="legend">'+esc(lang)+'<b>'+(num*100/bytes).toFixed(1)+' %</b></div>').join('');
+ const dest=esc(root+'/src/branch/'+encodeURIComponent(r.default_branch)+'/');
+ $('results').innerHTML='<h3>Lenguajes por bytes</h3>'+(rows||'<p>Sin estadísticas disponibles.</p>')+
+ '<h3>Compilar en tu equipo</h3><p>Desde GitFree, indica la ruta de una copia local revisada. Requiere Python 3.11+ y el SDK correspondiente. Ejecuta solo en una máquina de compilación de confianza.</p>'+
+ (recipes.map(([t,k])=>'<strong>'+t+'</strong><code>python build.py "../PROYECTO" --type '+k+' --trusted'+(['unity','godot'].includes(k)?' --target windows':'')+'</code>').join('')||'<p>Sin receta en la raíz. Para subcarpetas usa el analizador local.</p><code>python build.py "../PROYECTO"</code>')+
+ '<h3>Licencia</h3>'+(license?'<a href="'+dest+esc(encodeURIComponent(license))+'">'+esc(license)+'</a>':files?'<p>Sin archivo de licencia reconocido en la raíz.</p>':'<p>No se pudo consultar la raíz.</p>')+
+ '<select id="license" aria-label="Plantilla"><option>MIT</option><option>Apache-2.0</option><option>GPL-3.0-only</option><option>BSD-3-Clause</option><option>Personalizada</option></select> <button id="template">Cargar texto</button><textarea id="body" aria-label="Texto de licencia" placeholder="Revisa el texto, el año y el titular antes de guardar."></textarea>'+
+ '<p>La licencia se añade como archivo LICENSE en la rama predeterminada. No sustituye una licencia existente.</p>'+
+ '<h3>Icono del repositorio</h3><input type="file" id="image" accept="image/png,image/jpeg"><p>PNG o JPEG cuadrado de hasta 1 MiB. Se sustituirá el icono actual.</p>'+
+ '<h3>Guardar en Forgejo</h3><p>Introduce un token temporal con write:repository de la misma cuenta solo para la acción elegida. Revócalo después en Aplicaciones.</p><input id="write" type="password" autocomplete="off" placeholder="Token para esta acción" aria-label="Token de escritura"><br>'+
+ (files&&!license?'<button id="commit">Añadir LICENSE</button> ':'')+(r.permissions?.admin?'<button id="avatarSave">Actualizar icono</button>':'')+'<p id="notice" role="status"></p>';
+ const notice=$('notice'),body=$('body');
+ $('template').onclick=async()=>{
+  const id=$('license').value;
+  if(id==='Personalizada'){body.focus();return}
+  if(body.value&&!confirm('¿Sustituir el borrador?'))return;
+  try{
+   const template=await api('/licenses/'+encodeURIComponent(id));
+   if(!template.body)throw Error();
+   body.value=template.body;notice.textContent='Revisa el contenido antes de guardar.';
+  }catch{notice.textContent='Plantilla no disponible. Puedes pegar el texto manualmente.'}
+ };
+ async function write(icon){
+  const field=$('write'),once=field.value.trim();field.value='';
+  if(!once){notice.textContent='Falta el token de escritura.';return}
+  try{
+   let payload;
+   if(icon){
+    const file=$('image').files[0];
+    if(!file||file.size>1048576||!['image/png','image/jpeg'].includes(file.type))throw Error('Elige un PNG o JPEG de hasta 1 MiB.');
+    const bitmap=await createImageBitmap(file);
+    if(bitmap.width!==bitmap.height||bitmap.width>4096)throw Error('El icono debe ser cuadrado y no superar 4096 px.');
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+    canvas.getContext('2d').drawImage(bitmap,0,0,256,256);bitmap.close();
+    payload={image:canvas.toDataURL('image/png').split(',')[1]};
+   }else{
+    if(!body.value.trim())throw Error('Falta el texto de la licencia.');
+    const content=Array.from(new TextEncoder().encode(body.value),b=>String.fromCharCode(b)).join('');
+    payload={content:btoa(content),message:'Añadir LICENSE',branch:r.default_branch};
+   }
+   if(run!==detailSeq||!confirm((icon?'¿Sustituir el icono de ':'¿Confirmar LICENSE en '+r.default_branch+' de ')+r.full_name+'?'))return;
+   const res=await fetch('/api/v1'+prefix+(icon?'/avatar':'/contents/LICENSE'),{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'token '+once,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   if(!res.ok)throw Error('Forgejo rechazó el cambio ('+res.status+'). Revisa permisos, rama y archivos existentes.');
+   notice.textContent='Guardado. Actualiza el panel para ver los cambios.';
+   if(!icon&&run===detailSeq)$('commit').disabled=true;
+  }catch(e){notice.textContent=e.message}
+ }
+ if($('commit'))$('commit').onclick=()=>write(false);
+ if($('avatarSave'))$('avatarSave').onclick=()=>write(true);
+}
