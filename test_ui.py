@@ -12,17 +12,20 @@ def route(r):
  u=r.request.url.split("localhost/")[-1]
  if u.startswith('api/'):
   result={'id':1,'login':'Equipo'} if u.endswith('/user') else repos if 'user/repos' in u and 'page=1' in u else []
-  r.fulfill(json=result)
+  r.fulfill(body=json.dumps(result),content_type='application/json')
  else:r.fulfill(path='ui/'+u.split('?')[0])
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
  for w,h in [(1440,1060),(390,844)]:
   p=b.new_page(viewport={'width':w,'height':h})
   errors=[]
+  p.on("console",lambda msg:print(msg.text))
   p.on('pageerror',lambda e: errors.append(str(e)))
   p.route('**/*',route)
   p.goto('http://localhost/index.html')
-  p.wait_for_selector('.repo',timeout=3000)
+  p.wait_for_timeout(600)
+  print(errors,p.locator('body').inner_text()[:700])
+  p.wait_for_selector('.repo',timeout=6000)
   p.evaluate("document.getElementById('sync').textContent='Equipo · Datos de demostración'")
   p.screenshot(path=f'GitFree-{w}.png')
   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")

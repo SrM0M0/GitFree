@@ -1,4 +1,4 @@
-# GitFree · 0.1.0
+# GitFree · 0.2.0
 
 Servidor Git privado para equipos pequeños. Usa [Forgejo 15 LTS](https://forgejo.org/docs/v15.0/admin/installation/docker/) con SQLite y un volumen Docker. Incluye interfaz web, organizaciones, permisos, incidencias, revisión de cambios, wikis, versiones y Git LFS. Los proyectos se guardan en tu servidor. Este repositorio público contiene la configuración de despliegue.
 
@@ -14,7 +14,7 @@ bash gitfree admin SrM0M0 correo@example.com
 
 Sustituye el correo antes de ejecutar el comando. Arranca el servicio, espera a que responda y crea el administrador. Guarda la contraseña temporal que aparece en la consola. Entra en http://127.0.0.1:3080/ desde el servidor, cámbiala y activa el segundo factor. Para entrar desde otro PC por túnel usa `ssh -L 3080:127.0.0.1:3080 usuario@servidor` y abre la misma URL.
 
-El registro está cerrado. Crea cuentas desde la administración. Los repositorios son privados por defecto. Los ejecutores de Actions en la instancia están desactivados.
+El registro está cerrado. Crea cuentas desde la administración. Se fuerza la creación de repositorios privados. Revisa por separado los proyectos existentes, colaboradores, equipos, claves de despliegue y tokens. Los ejecutores de Actions en la instancia están desactivados.
 
 ## Acceso desde varios equipos por Tailscale
 
@@ -37,3 +37,30 @@ Para Unity, instala Git LFS en cada cliente. Antes de añadir binarios nuevos us
 - Para recuperar en otra máquina, clona la misma versión de GitFree, configura .env y coloca ambos archivos en backups/. Antes del primer arranque ejecuta `bash gitfree restore backups/NOMBRE.tar.gz`. Usa solo copias propias de confianza. Se verifica la suma y se rechaza un volumen con datos. Comprueba el acceso y clona un proyecto antes de retirar la instancia anterior.
 
 No uses `docker compose down -v` en producción, elimina el volumen. Para ensayar en el mismo servidor usa otro COMPOSE_PROJECT_NAME y otros puertos. El script test.sh está destinado a un entorno desechable y crea y elimina su propio volumen de prueba.
+
+## Panel GitFree
+
+Selecciona **Panel GitFree** en la barra superior o abre [el panel local](http://127.0.0.1:3080/assets/gitfree/index.html). El servicio auxiliar `panel` instala los recursos estáticos y termina. Es normal que aparezca como Exited (0). Solo Forgejo queda en ejecución. No hay un segundo puerto web ni acceso al socket Docker.
+
+- Pulsa `/` para buscar por propietario, nombre, descripción o lenguaje. Los indicadores y el CSV se limitan a los resultados filtrados, incluidas las páginas que no se ven en pantalla.
+- El gráfico cuenta repositorios por lenguaje principal. El tamaño suma los valores que devuelve la API en KiB. No representa el espacio libre del servidor ni una medición de los objetos LFS.
+- La estrella a la derecha guarda un favorito local por cuenta y navegador. El contador de estrellas junto al lenguaje refleja las estrellas de Forgejo.
+- Pulsa el nombre para ver hasta 15 elementos por pestaña, copiar la dirección de clonación o descargar un ZIP. La flecha abre el proyecto en Forgejo.
+- Las altas, importaciones, comparaciones y cambios de permisos se realizan en Forgejo con los permisos de la cuenta que tiene la sesión web.
+- Si la API solicita autenticación adicional, ve a Ajustes → Aplicaciones. Crea un token con los permisos mínimos `read:user`, `read:repository` y `read:issue`. Utiliza la misma cuenta del navegador. El panel conserva el token solo en memoria. Recarga para desconectarlo y revócalo desde Aplicaciones si ya no lo necesitas. No compartas el CSV si contiene datos privados.
+
+### Actualizar una instalación 0.1.0
+
+Desde el mismo directorio y con el mismo nombre de proyecto Compose, ejecuta:
+
+```bash
+bash gitfree backup
+git pull --ff-only
+bash gitfree up
+```
+
+El instalador gestiona `gitea/public/assets/gitfree/` y `gitea/templates/custom/extra_links.tmpl` en el volumen. Si añadiste enlaces manualmente, intégralos en extra_links.tmpl antes de arrancar. Para aplicar cambios de plantilla con Forgejo ya iniciado usa `docker compose restart forge`.
+
+### Pruebas
+
+GitHub Actions ejecuta las pruebas de interfaz en Chrome con datos simulados y guarda capturas de escritorio y móvil en GitFree-UI. Después crea un servidor temporal con un repositorio privado para probar Git, la vista de commits y la recuperación de una copia. Las pruebas usan Chrome, Python con Playwright, Node, Git y Docker Compose del runner de Linux.

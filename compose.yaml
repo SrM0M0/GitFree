@@ -40,6 +40,7 @@ services:
       FORGEJO__service__DISABLE_REGISTRATION: "true"
       FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
       FORGEJO__repository__DEFAULT_PRIVATE: private
+      FORGEJO__repository__FORCE_PRIVATE: "true"
       FORGEJO__actions__ENABLED: "false"
     ports:
       - "${GF_BIND:-127.0.0.1}:${GF_WEB:-3080}:3000"

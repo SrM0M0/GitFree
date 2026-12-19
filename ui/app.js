@@ -65,6 +65,7 @@ async function load(){
   $('sync').textContent=user.login+' · Actualizado a las '+new Date().toLocaleTimeString('es-ES');
   $('status').textContent='';$('dash').hidden=false;render();
  }catch(e){
+  console.warn("GitFree",e.message);
   if(run!==seq)return;
   token='';$('status').textContent='';$('login').hidden=false;
   $('reason').textContent=['401','403'].includes(e.message)?'Inicia sesión para ver tus proyectos. Si ya has entrado, utiliza un token de lectura.':'No se pudo consultar Forgejo. Comprueba la conexión y pulsa actualizar.';
