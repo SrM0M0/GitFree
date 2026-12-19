@@ -132,14 +132,15 @@ function detail(r){
   try{await navigator.clipboard.writeText(r[k]);e.target.textContent='Copiado ✓'}
   catch{const input=$('links').querySelector('input');input.hidden=false;input.value=r[k];input.select()}
  };
- const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15'],['Personalizar','profile'],['Ficha','card']];
+ const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15'],['Personalizar','profile'],['Agentes','agents'],['Ficha','card']];
  $('tabs').innerHTML=tabs.map(([t],i)=>'<button data-tab="'+i+'">'+t+'</button>').join('');
  async function show(i){
   releaseMedia();const run=++detailSeq;
   [...$('tabs').children].forEach((el,j)=>el.classList.toggle('on',i===+el.dataset.tab));
   $('results').textContent='Consultando…';
   try{
-   if(i===6){await projectCard(r,run);return}
+   if(i===6){await agents(r,run);return}
+   if(i===7){await projectCard(r,run);return}
    if(i===5){await profile(r,root,run);return}
    const data=await api('/repos'+root+'/'+tabs[i][1]);
    if(run!==detailSeq)return;
@@ -153,8 +154,8 @@ function detail(r){
   }catch{if(run===detailSeq)$('results').textContent='Sección no disponible. Revisa los permisos o abre el proyecto en Forgejo.'}
  }
  $('tabs').onclick=e=>{if(e.target.dataset.tab)show(+e.target.dataset.tab)};
- $('tabs').prepend($('tabs').lastElementChild);
- $('detail').showModal();show(6);
+ $('tabs').prepend($('tabs').querySelector('[data-tab="7"]'),$('tabs').querySelector('[data-tab="6"]'));
+ $('detail').showModal();show(7);
 }
 
 function tile(r,color){
@@ -302,5 +303,108 @@ async function projectCard(r,run){
    if(run===detailSeq){render(false);await projectCard(r,run);if(run===detailSeq)$('results').insertAdjacentHTML('afterbegin','<p role="status">Ficha guardada en Git.</p>')}
   }catch(err){msg.textContent=err.message}finally{btn.disabled=false}
  };
+}
+
+// El destino es siempre el repositorio abierto o el padre directo del fork.
+async function agents(current,run){
+ const target=current.fork&&current.parent?current.parent:current;
+ const root=base(target),prefix='/repos'+root;
+ async function pages(path){
+  const found=new Map();
+  for(let page=1;run===detailSeq;page++){
+   const batch=await api(path+(path.includes('?')?'&':'?')+'limit=50&page='+page);
+   if(!batch.length)break;
+   const before=found.size;
+   for(const item of batch)found.set(item.id??item.name,item);
+   if(found.size===before)break;
+  }
+  return [...found.values()];
+ }
+ const [forks,branches,pulls]=await Promise.all([
+  pages(prefix+'/forks').catch(()=>null),pages(prefix+'/branches'),
+  pages(prefix+'/pulls?state=open').catch(()=>null)
+ ]);
+ if(run!==detailSeq)return;
+ const sources=[target,...(forks||[]).filter(f=>f.id!==target.id)];
+ for(const fork of repos){
+  if(fork.parent?.id===target.id&&!sources.some(s=>s.id===fork.id))sources.push(fork);
+ }
+ if(current.id!==target.id&&!sources.some(f=>f.id===current.id))sources.push(current);
+ const panel=$('results');
+ const opts=(items,key)=>items.map((item,i)=>'<option value="'+i+'">'+esc(item[key])+'</option>').join('');
+ const primary=branches.find(b=>b.name===target.default_branch)||branches[0];
+ const count=(n,one,many)=>n+' '+(n===1?one:many);
+ panel.innerHTML='<div class="summary"><p>Versión común</p><h2>'+esc(target.full_name)+'</h2><p>'+ (forks?count(sources.length-1,'fork visible','forks visibles'):'Forks no disponibles')+' · '+count(branches.length,'rama','ramas')+' · '+(pulls?count(pulls.length,'PR abierta','PR abiertas'):'PR no disponibles')+'</p></div>'+
+ '<div class="agentLinks"><a id="makeFork" href="/repo/fork/'+Number(target.id)+'">Crear fork ↗</a><a href="'+esc(root)+'/branches">Gestionar ramas ↗</a></div>'+
+ '<p>Cada agente usa su cuenta y su fork. Si compartís una cuenta, usad una rama por tarea. Si el fork es privado, concede lectura al revisor en sus ajustes de colaboración.</p>'+
+ '<h3>Comparar versiones</h3><div class="choices"><label>Destino<select id="into">'+opts(branches,'name')+'</select></label><label>Origen<select id="source">'+opts(sources,'full_name')+'</select></label><label>Rama del agente<select id="from"></select></label></div>'+
+ '<div id="proposal" aria-live="polite"></div><div id="newBranch"></div><h3>Propuestas para el destino</h3><div id="reviews"></div>';
+ if(!primary){panel.innerHTML+='<p>Crea el primer commit para empezar.</p>';return}
+ const into=$('into'),source=$('source'),from=$('from'),proposal=$('proposal'),reviews=$('reviews');
+ into.value=String(branches.indexOf(primary));
+ source.value=String(Math.max(0,sources.indexOf(sources.find(s=>s.id===current.id&&s.id!==target.id)||sources[1]||target)));
+ let active=[],request=0;
+ const ref=name=>name.split('/').map(encodeURIComponent).join('/');
+ function compare(){
+  const repo=sources[source.selectedIndex],dest=branches[into.selectedIndex],head=active[from.selectedIndex];
+  const open=(pulls||[]).filter(p=>p.base?.ref===dest.name);
+  reviews.innerHTML=!pulls?'<p>No se pudieron consultar las propuestas.</p>':open.map(p=>'<a href="'+esc(root)+'/pulls/'+Number(p.number)+'">#'+Number(p.number)+' · '+esc(p.title)+'<p>'+esc(p.head?.label)+' → '+esc(dest.name)+'</p></a>').join('')||'<p>Sin propuestas abiertas para esta rama.</p>';
+  if(!head)return;
+  const pr=open.find(p=>p.head?.repo?.id===repo.id&&p.head.ref===head.name);
+  const same=repo.id===target.id&&dest.name===head.name;
+  const branch=(repo.id===target.id?'':encodeURIComponent(repo.owner.login)+':')+ref(head.name);
+  const url=root+'/compare/'+ref(dest.name)+'...'+branch;
+  proposal.innerHTML='<p>'+esc(repo.full_name)+' · '+esc(head.name)+' → '+esc(target.full_name)+' · '+esc(dest.name)+'</p>'+
+   (same?'<p>Selecciona dos ramas distintas o crea un fork.</p>':
+    pr?'<a id="reviewPR" href="'+esc(root)+'/pulls/'+Number(pr.number)+'">Revisar PR #'+Number(pr.number)+' · '+esc(pr.title)+'</a>':
+    head.commit?.id&&head.commit.id===dest.commit?.id?'<p>Ambas ramas apuntan al mismo commit.</p>':
+    '<a id="comparePR" href="'+esc(url)+'">Comparar y proponer cambios ↗</a>')+
+   '<a href="'+esc(base(repo))+'/src/branch/'+esc(ref(head.name))+'">Ver código del agente ↗</a>';
+ }
+ async function refresh(){
+  const id=++request,repo=sources[source.selectedIndex];
+  active=[];from.replaceChildren();proposal.textContent='Consultando ramas…';compare();
+  try{
+   const list=repo.id===target.id?branches:await pages('/repos'+base(repo)+'/branches');
+   if(id!==request||run!==detailSeq)return;
+   active=list;from.innerHTML=opts(active,'name');
+   const best=active.find(b=>repo.id===target.id?b.name!==branches[into.selectedIndex].name:b.name===repo.default_branch);
+   if(best)from.selectedIndex=active.indexOf(best);
+   if(!active.length)proposal.textContent='Sin ramas disponibles.';
+   else compare();
+  }catch{if(id===request)proposal.textContent='No hay acceso a las ramas de este fork.'}
+ }
+ into.onchange=from.onchange=compare;source.onchange=refresh;
+ if(current.permissions?.push&&!current.archived){
+  const box=$('newBranch');
+  const own=current.id===target.id?branches:await pages('/repos'+base(current)+'/branches');
+  if(run!==detailSeq)return;
+  box.innerHTML='<details><summary>Crear rama en '+esc(current.full_name)+'</summary><form id="forkForm"><label>Partir de<select name="start">'+opts(own,'name')+'</select></label><input name="branch" required maxlength="160" placeholder="agentes/mapa" aria-label="Nueva rama"><input name="secret" type="password" required autocomplete="off" placeholder="Token write:repository" aria-label="Token de rama"><button>Crear rama</button></form><p role="status"></p></details>';
+  const form=$('forkForm'),msg=box.querySelector('p');
+  form.elements.start.selectedIndex=Math.max(0,own.findIndex(b=>b.name===current.default_branch));
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   const old_branch_name=own[form.elements.start.selectedIndex]?.name,new_branch_name=form.elements.branch.value.trim(),auth=form.elements.secret.value.trim();
+   form.elements.secret.value='';
+   if(!old_branch_name||!new_branch_name||!auth)return;
+   if(!confirm('¿Crear '+new_branch_name+' desde '+old_branch_name+' en '+current.full_name+'?'))return;
+   e.submitter.disabled=true;
+   try{
+    const response=await fetch('/api/v1/repos'+base(current)+'/branches',{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'token '+auth,'Content-Type':'application/json'},body:JSON.stringify({old_branch_name,new_branch_name})});
+    if(!response.ok)throw Error('Forgejo rechazó la rama ('+response.status+'). Revisa el nombre y los permisos.');
+    const branch=await response.json();
+    own.push(branch);
+    form.elements.start.innerHTML=opts(own,'name');
+    form.elements.start.selectedIndex=own.length-1;
+    if(current.id===target.id){const idx=into.selectedIndex;into.innerHTML=opts(branches,'name');into.selectedIndex=idx}
+    source.selectedIndex=sources.findIndex(s=>s.id===current.id);
+    await refresh();
+    const idx=active.findIndex(b=>b.name===new_branch_name);
+    if(idx>=0){from.selectedIndex=idx;compare()}
+    msg.textContent='Rama creada: '+new_branch_name;
+   }catch(err){msg.textContent=err.message}finally{e.submitter.disabled=false}
+  };
+ }
+ await refresh();
 }
 load();

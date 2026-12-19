@@ -27,9 +27,12 @@ curl -fsS -u "tester:$password" "$base/api/v1/repos/tester/demo" | python3 -c 'i
 curl -fsS -u "tester:$password" "$base/api/v1/licenses/MIT" | python3 -c 'import json,sys; print(sorted(json.load(sys.stdin)))' || true
 token=$(curl -fsS -u "tester:$password" -H 'Content-Type: application/json' -d '{"name":"panel","scopes":["read:user","read:repository","read:issue"]}' "$base/api/v1/users/tester/tokens" | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha1"])')
 write_token=$(curl -fsS -u "tester:$password" -H "Content-Type: application/json" -d '{"name":"write","scopes":["write:repository"]}' "$base/api/v1/users/tester/tokens" | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha1"])')
+source ./test_agents.sh
 GF_WRITE="$write_token" GF_TEST_PASSWORD="$password" GF_TEST_TOKEN="$token" python3 test_session.py
 bash gitfree backup
 docker compose down -v
 bash gitfree restore "$(ls -t backups/*.tar.gz | head -1)"
 git clone -b main "$url" "$tmp/copy"
 cmp "$tmp/work/README" "$tmp/copy/README"
+test ! -e "$tmp/copy/mapa.txt"
+test ! -e "$tmp/copy/interfaz.txt"

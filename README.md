@@ -1,4 +1,4 @@
-# GitFree · 0.4.0
+# GitFree · 0.5.0
 
 Servidor Git privado autogestionado. Usa [Forgejo 15 LTS](https://forgejo.org/docs/v15.0/admin/installation/docker/) con SQLite y un volumen Docker. Incluye interfaz web, organizaciones, permisos, incidencias, revisión de cambios, wikis, versiones y Git LFS. Los proyectos se guardan en tu servidor. Este repositorio público contiene la configuración de despliegue.
 
@@ -111,3 +111,27 @@ Adjunta hasta ocho imágenes PNG, JPEG o WebP y vídeos MP4 o WebM en total. El 
 Un único commit guarda los archivos en `.gitfree/media/` y la ficha en `.gitfree.json` en la rama predeterminada. Se comprueba el identificador de la ficha previa para detectar ediciones simultáneas. Si otro colaborador se adelanta, actualiza el panel y revisa sus cambios. Retirar elementos de la galería quita sus referencias, los archivos permanecen en el repositorio y en el historial. No subas información sensible.
 
 El listado carga solo las fichas visibles, en grupos de hasta tres peticiones simultáneas. Reutiliza los resultados durante la sesión. El botón de actualizar vuelve a consultar Forgejo. Los archivos multimedia se descargan al abrir la ficha y los vídeos no se reproducen automáticamente.
+
+## 0.5.0 · Trabajo en paralelo con agentes
+
+Abre el proyecto común → **Agentes**. El panel muestra los forks directos que permite consultar Forgejo, las ramas y las solicitudes abiertas para el destino elegido. Si abres un fork y el servidor devuelve su padre, el panel usa ese padre como destino. La pestaña no pone en marcha agentes de IA ni les concede acceso.
+
+### Una cuenta por agente
+
+1. Crea una cuenta independiente por agente. Concede lectura del proyecto privado y comprueba que la política del servidor permite crear el fork. En cada fork privado concede lectura al revisor desde Ajustes → Colaboradores. Cada agente entra con su propia sesión web y su token de lectura.
+2. En **Crear fork** confirma la copia desde Forgejo. Usa una carpeta de trabajo y una clave SSH distintas para cada agente. Cada uno debe subir cambios a su propia copia.
+3. En el repositorio de origen decide una rama común, por ejemplo `integracion/0.6`. Puedes crearla desde `main` en la pestaña **Agentes** si tienes escritura. Protege las ramas de destino desde los ajustes de Forgejo según los permisos de tu equipo.
+4. Escoge destino, fork y rama del agente. **Comparar y proponer cambios** abre el diff de Forgejo. Revisa los archivos, crea la PR y valida las pruebas. Si ya hay una propuesta abierta para ese par de ramas, el panel enlaza la revisión.
+5. Integra una propuesta cada vez. Actualiza la siguiente rama con los cambios aceptados y resuelve conflictos antes de continuar. Cuando la compilación conjunta pase las pruebas, abre una PR desde la rama de integración a `main`.
+
+### Varios agentes con la misma cuenta
+
+Crea ramas separadas desde el mismo punto de partida. El formulario requiere un token con write:repository para esa operación. Las ramas no aíslan permisos. Para evitar que los agentes escriban en los mismos archivos locales, desde un clon del proyecto puedes preparar carpetas independientes para ramas ya creadas:
+
+```bash
+git fetch origin
+git worktree add --track -b agentes/mapa ../juego-mapa origin/agentes/mapa
+git worktree add --track -b agentes/interfaz ../juego-interfaz origin/agentes/interfaz
+```
+
+Asigna una carpeta por agente. En Unity, reparte escenas, prefabs y archivos binarios para minimizar conflictos. Guarda cada asset junto a su archivo .meta. Reserva los cambios de versión y de .gitfree.json para quien integre el conjunto. Antes de compilar cambios de un fork, revisa sus scripts y dependencias en un entorno aislado.

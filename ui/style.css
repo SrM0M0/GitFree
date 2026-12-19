@@ -114,3 +114,10 @@ dialog{max-width:94vw}
 @media(prefers-reduced-motion:no-preference){a,button,.repo{transition:background .15s,color .15s}dialog[open]{animation:open .16s ease-out}@keyframes open{from{opacity:0;transform:translateY(6px)}}}
 #export{border:1px solid var(--stroke);background:var(--card);color:var(--fg)}
 @media(max-width:500px){#dash>.between{flex-wrap:wrap}#dash>.between .tools{margin-left:auto}#sync{max-width:180px;overflow-wrap:anywhere}}
+.agentLinks,.choices{display:flex;flex-wrap:wrap;gap:12px}
+#results .agentLinks a{border:0}
+.choices label,#forkForm label{display:grid;min-width:0;gap:5px;flex:1 1 155px;color:var(--gray)}
+.choices select,#forkForm select{width:100%;color:var(--fg)}
+#proposal{padding:14px 0}
+#proposal p{margin:6px 0}
+#results #comparePR,#results #reviewPR{padding:12px;border:0;background:var(--wash);border-radius:8px;margin:12px 0;font-weight:600}
