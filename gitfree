@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+dc() { docker compose "$@"; }
+start() { dc up -d --wait --wait-timeout 180; }
+offline() { dc run --rm --no-deps -T --entrypoint sh forge -ec "$1"; }
+case ${1:-help} in
+  up) start ;;
+  admin)
+    [[ $# == 3 ]] || { echo "Uso: bash gitfree admin usuario correo" >&2; exit 2; }
+    start
+    dc exec -T --user git forge forgejo admin user create --admin --username "$2" --email "$3" --random-password --random-password-length 24 --must-change-password=true ;;
+  status) dc ps ;;
+  logs) dc logs --tail 100 forge ;;
+  stop) dc stop ;;
+  backup)
+    mkdir -p backups
+    file="backups/gitfree-$(date -u +%Y%m%dT%H%M%SZ)-$$.tar.gz"
+    start
+    trap 'start' EXIT
+    dc stop forge
+    offline 'cd /data && test -s gitea/gitfree.db && tar czf - .' > "$file.part"
+    tar tzf "$file.part" >/dev/null
+    mv "$file.part" "$file"
+    sha256sum "$file" > "$file.sha256"
+    echo "$file" ;;
+  restore)
+    file=${2:?Indica backups/archivo.tar.gz}
+    [[ "$(sha256sum < "$file" | cut -d' ' -f1)" == "$(cut -d' ' -f1 < "$file.sha256")" ]] || { echo "Checksum incorrecto" >&2; exit 1; }
+    tar tzf "$file" | grep -Fx './gitea/gitfree.db' >/dev/null
+    offline 'cd /data && { test -z "$(ls -A)" || { echo "El volumen contiene datos. Restauración cancelada." >&2; exit 1; }; } && tar xzf -' < "$file"
+    start ;;
+  *) echo "bash gitfree {up|admin usuario correo|status|logs|stop|backup|restore archivo}" ;;
+esac

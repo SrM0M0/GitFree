@@ -1,0 +1,36 @@
+services:
+  forge:
+    image: codeberg.org/forgejo/forgejo:15
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      FORGEJO____APP_NAME: GitFree
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__database__PATH: /data/gitea/gitfree.db
+      FORGEJO__server__DOMAIN: ${GF_HOST:-127.0.0.1}
+      FORGEJO__server__ROOT_URL: http://${GF_HOST:-127.0.0.1}:${GF_WEB:-3080}/
+      FORGEJO__server__SSH_DOMAIN: ${GF_HOST:-127.0.0.1}
+      FORGEJO__server__SSH_PORT: "${GF_SSH:-2222}"
+      FORGEJO__server__LFS_START_SERVER: "true"
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES: "127.0.0.0/8,::1/128"
+      FORGEJO__service__ENABLE_REVERSE_PROXY_AUTHENTICATION: "false"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__repository__DEFAULT_PRIVATE: private
+      FORGEJO__actions__ENABLED: "false"
+    ports:
+      - "${GF_BIND:-127.0.0.1}:${GF_WEB:-3080}:3000"
+      - "${GF_BIND:-127.0.0.1}:${GF_SSH:-2222}:22"
+    volumes:
+      - storage:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+volumes:
+  storage:
