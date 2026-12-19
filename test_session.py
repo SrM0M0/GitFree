@@ -17,7 +17,6 @@ with sync_playwright() as pw:
     page.wait_for_selector('#login:visible, .repo')
     if page.is_visible('#login'):
         print('Requiere token de lectura')
-        page.click('summary')
         page.fill('#auth input',os.environ['GF_TEST_TOKEN'])
         page.click('#auth button')
     else:

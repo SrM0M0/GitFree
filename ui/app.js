@@ -69,7 +69,7 @@ async function load(){
   console.warn("GitFree",e.message);
   if(run!==seq)return;
   token='';$('status').textContent='';$('login').hidden=false;
-  $('reason').textContent=['401','403'].includes(e.message)?'Inicia sesión para ver tus proyectos. Si ya has entrado, utiliza un token de lectura.':'No se pudo consultar Forgejo. Comprueba la conexión y pulsa actualizar.';
+  $('reason').textContent=['401','403'].includes(e.message)?'El panel necesita un token de lectura. Inicia sesión en Forgejo para generar uno en Aplicaciones.':'No se pudo consultar Forgejo. Comprueba la conexión y pulsa actualizar.';
  }
 }
 $('refresh').onclick=load;
@@ -116,7 +116,7 @@ $('export').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='gitfree.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $('close').onclick=()=>$('detail').close();
-$('detail').onclose=()=>{detailSeq++};
+$("detail").onclose=()=>{detailSeq++; $("results").replaceChildren()};
 function detail(r){
  const root=base(r),ref=encodeURIComponent(r.default_branch);
  $('name').textContent=r.full_name;

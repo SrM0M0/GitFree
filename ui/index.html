@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="same-origin">
 <title>GitFree · Panel</title>
-<link rel="stylesheet" href="style.css?v=4">
-<script src="app.js?v=4" defer></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script src="app.js?v=5" defer></script>
 </head>
 <body>
 <aside>
@@ -19,7 +19,7 @@
 <section>
 <div id="login" hidden><h1>Conecta tu cuenta</h1><p id="reason"></p>
 <a class="primary" href="/user/login?redirect_to=%2Fassets%2Fgitfree%2Findex.html">Iniciar sesión en Forgejo</a>
-<details><summary>Conectar mediante token de lectura</summary>
+<details open><summary>Conectar mediante token de lectura</summary>
 <p>Desde <a href="/user/settings/applications" target="_blank" rel="noopener">Aplicaciones</a> genera un token con lectura de usuario, repositorios e incidencias. Se mantiene en memoria hasta recargar la página. Utiliza solo tu servidor local o la conexión privada.</p>
 <form id="auth"><input type="password" aria-label="Token" autocomplete="off" required placeholder="Token personal"><button class="primary">Conectar</button></form></details></div>
 <div id="dash" hidden>

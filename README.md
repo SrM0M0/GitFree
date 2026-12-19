@@ -47,7 +47,7 @@ Selecciona **Panel GitFree** en la barra superior o abre [el panel local](http:/
 - La estrella a la derecha guarda un favorito local por cuenta y navegador. El contador de estrellas junto al lenguaje refleja las estrellas de Forgejo.
 - Pulsa el nombre para ver hasta 15 elementos por pestaña, copiar la dirección de clonación o descargar un ZIP. La flecha abre el proyecto en Forgejo.
 - Las altas, importaciones, comparaciones y cambios de permisos se realizan en Forgejo con los permisos de la cuenta que tiene la sesión web.
-- Si la API solicita autenticación adicional, ve a Ajustes → Aplicaciones. Crea un token con los permisos mínimos `read:user`, `read:repository` y `read:issue`. Utiliza la misma cuenta del navegador. El panel conserva el token solo en memoria. Recarga para desconectarlo y revócalo desde Aplicaciones si ya no lo necesitas. No compartas el CSV si contiene datos privados.
+- En Forgejo 15, el panel necesita un token de lectura aunque ya hayas iniciado sesión en la web. Ve a Ajustes → Aplicaciones. Crea un token con los permisos mínimos `read:user`, `read:repository` y `read:issue`. Utiliza la misma cuenta del navegador. El panel conserva el token solo en memoria. Recarga para desconectarlo y revócalo desde Aplicaciones si ya no lo necesitas. No compartas el CSV si contiene datos privados.
 
 ### Actualizar una instalación 0.1.0
 
@@ -64,3 +64,40 @@ El instalador gestiona `gitea/public/assets/gitfree/` y `gitea/templates/custom/
 ### Pruebas
 
 GitHub Actions ejecuta las pruebas de interfaz en Chrome con datos simulados y guarda capturas de escritorio y móvil en GitFree-UI. Después crea un servidor temporal con un repositorio privado para probar Git, la vista de commits y la recuperación de una copia. Las pruebas usan Chrome, Python con Playwright, Node, Git y Docker Compose del runner de Linux.
+
+## 0.3.0 · Ficha de proyecto
+
+Pulsa el nombre y abre **Proyecto**. El panel calcula porcentajes con los bytes clasificados por Forgejo y busca manifiestos en la raíz. El análisis local funciona también para subproyectos si indicas su carpeta. Un repositorio recién creado puede tardar en mostrar estadísticas.
+
+Puedes abrir una licencia existente o añadir un archivo LICENSE revisado por ti. La detección comprueba nombres convencionales de archivo. No determina los derechos de uso del contenido. Puedes cargar una plantilla disponible en tu servidor, rellenar los campos pendientes o pegar un texto propio. El administrador del proyecto puede cambiar el icono con un PNG o JPEG cuadrado. El panel lo convierte en un PNG de 256 px.
+
+Cada escritura necesita confirmación y un token separado con permiso write:repository. Usa un token de la misma cuenta con el alcance más limitado disponible y revócalo al terminar. El formulario vacía la credencial después de usarla. Se aplican las protecciones de rama del servidor. Si una rama está protegida, crea el archivo en otra rama mediante el editor de Forgejo y abre una solicitud de cambios.
+
+## Compilaciones en una máquina de trabajo
+
+Usa una VM de compilación independiente con Python 3.11 o posterior. Clona el proyecto de confianza y GitFree en carpetas hermanas. Descarga los objetos LFS antes de compilar. Desde GitFree, para detectar sin ejecutar y después generar un paquete de prueba Android:
+
+```bash
+python build.py ../MiApp
+python build.py ../MiApp --type android --trusted
+```
+
+El segundo comando ejecuta código de terceros con los permisos del usuario local. La copia temporal no es una barrera de seguridad. Usa un clon limpio, sin credenciales ni enlaces simbólicos. No ejecutes proyectos desconocidos ni montes los datos del servidor en la VM. El panel muestra los comandos y no ejecuta builds remotas. Las herramientas de compilación pueden necesitar red para resolver dependencias.
+
+| Tipo | Requisito en el equipo de trabajo | Salida prevista |
+|---|---|---|
+| android | JDK, SDK Android y wrapper Gradle | APK debug mediante assembleDebug |
+| unity | Editor activado de la versión del proyecto, módulo del destino y escenas configuradas. Define UNITY_EDITOR con la ruta al ejecutable | Player para Windows o Linux |
+| godot | GODOT_EDITOR o godot, plantillas y preset Windows Desktop o Linux | Ejecutable y datos |
+| node | npm, package-lock.json y script build | Contenido de dist, build u out |
+| dotnet | SDK .NET y un proyecto .csproj | dotnet publish Release |
+| go | Compilador Go, go.mod y paquete main | Ejecutable nativo |
+| rust | Cargo y Cargo.lock | Binarios release |
+| python | pip y pyproject.toml | Wheel sin dependencias |
+
+```bash
+python build.py ../MiJuego --type unity --target windows --trusted
+python build.py ../MiJuego --type godot --target linux --trusted
+```
+
+El resultado se guarda en artifacts/ como ZIP con suma SHA-256. Usa --output para otro directorio fuera del proyecto. No se incluyen SDK, licencias, certificados de firma ni publicación automática. Comprueba el paquete en su plataforma antes de adjuntarlo a una versión de Forgejo.
