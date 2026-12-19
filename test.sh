@@ -23,12 +23,8 @@ echo GitFree > "$tmp/work/README"
 git -C "$tmp/work" add README
 git -C "$tmp/work" -c user.name=tester -c user.email=tester@example.org commit -m test
 git -C "$tmp/work" push "$url" main
-curl -fsS -u "tester:$password" "$base/api/v1/user/repos?limit=50&page=1" > "$tmp/repos"
-python3 -c 'import json,sys; print(sorted(json.load(open(sys.argv[1]))[0]))' "$tmp/repos"
-curl -fsS -c "$tmp/cookies" "$base/user/login" > "$tmp/signin"
-csrf=$(sed -n 's/.*name="_csrf" value="\([^"]*\)".*/\1/p' "$tmp/signin" | head -1)
-curl -fsS -b "$tmp/cookies" -c "$tmp/cookies" --data-urlencode "_csrf=$csrf" -d "user_name=tester&password=$password" "$base/user/login" >/dev/null
-curl -sS -b "$tmp/cookies" -o /dev/null -w 'Session API %{http_code}\n' "$base/api/v1/user"
+token=$(curl -fsS -u "tester:$password" -H 'Content-Type: application/json' -d '{"name":"panel","scopes":["read:user","read:repository","read:issue"]}' "$base/api/v1/users/tester/tokens" | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha1"])')
+GF_TEST_PASSWORD="$password" GF_TEST_TOKEN="$token" python3 test_session.py
 bash gitfree backup
 docker compose down -v
 bash gitfree restore "$(ls -t backups/*.tar.gz | head -1)"

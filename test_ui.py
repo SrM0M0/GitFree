@@ -1,0 +1,42 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import json
+repos=[dict(id=i,name=n,full_name='Equipo/'+n,language=l,description=d,private=i!=2,updated_at='2026-12-%02dT10:00:00Z'%(19-i),size=s,stars_count=7-i,open_issues_count=i+1,open_pr_counter=i%2,default_branch='main',permissions={'admin':True}) for i,(n,l,d,s) in enumerate([
+('Sierra','C#','Supervivencia en la península ibérica · Unity 6',12345678),
+('Brisa','Kotlin','Cliente Android para el asistente personal',93468),
+('GitFree','JavaScript','Plataforma privada de desarrollo con Docker',1800),
+('Estudio','Python','Herramientas de edición de vídeo local',90467),
+('Comunidad','JavaScript','Portal de la comunidad y gestión de servidores',24876),
+('Delta','C#','Incubación y crianza de criaturas',473870)])]
+def route(r):
+ u=r.request.url.split("localhost/")[-1]
+ if u.startswith('api/'):
+  result={'id':1,'login':'Equipo'} if u.endswith('/user') else repos if 'user/repos' in u and 'page=1' in u else []
+  r.fulfill(json=result)
+ else:r.fulfill(path='ui/'+u.split('?')[0])
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+ for w,h in [(1440,1060),(390,844)]:
+  p=b.new_page(viewport={'width':w,'height':h})
+  errors=[]
+  p.on('pageerror',lambda e: errors.append(str(e)))
+  p.route('**/*',route)
+  p.goto('http://localhost/index.html')
+  p.wait_for_selector('.repo',timeout=3000)
+  p.evaluate("document.getElementById('sync').textContent='Equipo · Datos de demostración'")
+  p.screenshot(path=f'GitFree-{w}.png')
+  assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  p.locator('.pin').first.click()
+  p.locator('[data-view="2"]').click()
+  assert p.locator('.repo').count()==1
+  p.locator('[data-id]').first.click()
+  p.locator('[data-tab="2"]').click()
+  p.keyboard.press('Escape')
+  p.locator('[data-view="0"]').click()
+  p.fill('#q','Kotlin')
+  assert p.locator('[data-id]').count()==1
+  p.click('#theme')
+  with p.expect_download() as grab:p.click('#export')
+  assert 'Brisa' in grab.value.path().read_text()
+  assert not errors,errors
+  print(w,'OK')

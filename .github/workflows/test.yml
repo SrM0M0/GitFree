@@ -8,4 +8,10 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
+      - run: pip install playwright==1.56.0
+      - run: python test_ui.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GitFree-UI
+          path: GitFree-*.png
       - run: bash test.sh
