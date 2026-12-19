@@ -1,4 +1,4 @@
-# GitFree · 0.3.0
+# GitFree · 0.4.0
 
 Servidor Git privado para equipos pequeños. Usa [Forgejo 15 LTS](https://forgejo.org/docs/v15.0/admin/installation/docker/) con SQLite y un volumen Docker. Incluye interfaz web, organizaciones, permisos, incidencias, revisión de cambios, wikis, versiones y Git LFS. Los proyectos se guardan en tu servidor. Este repositorio público contiene la configuración de despliegue.
 
@@ -65,7 +65,7 @@ El instalador gestiona `gitea/public/assets/gitfree/` y `gitea/templates/custom/
 
 GitHub Actions ejecuta las pruebas de interfaz en Chrome con datos simulados y guarda capturas de escritorio y móvil en GitFree-UI. Después crea un servidor temporal con un repositorio privado para probar Git, la vista de commits y la recuperación de una copia. Las pruebas usan Chrome, Python con Playwright, Node, Git y Docker Compose del runner de Linux.
 
-## 0.3.0 · Ficha de proyecto
+## 0.4.0 · Ficha de proyecto
 
 Pulsa el nombre y abre **Proyecto**. El panel calcula porcentajes con los bytes clasificados por Forgejo y busca manifiestos en la raíz. El análisis local funciona también para subproyectos si indicas su carpeta. Un repositorio recién creado puede tardar en mostrar estadísticas.
 

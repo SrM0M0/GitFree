@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import json
+import json,base64
 repos=[dict(id=i,name=n,full_name='Equipo/'+n,language=l,description=d,private=i!=2,updated_at='2026-12-%02dT10:00:00Z'%(19-i),size=s,stars_count=7-i,open_issues_count=i+1,open_pr_counter=i%2,default_branch='main',permissions={'admin':True}) for i,(n,l,d,s) in enumerate([
 ('Sierra','C#','Supervivencia en la península ibérica · Unity 6',12345678),
 ('Brisa','Kotlin','Cliente Android para el asistente personal',93468),
@@ -12,11 +12,15 @@ def route(r):
  u=r.request.url.split("localhost/")[-1]
  if u.startswith('api/'):
   result={'id':1,'login':'Equipo'} if u.endswith('/user') else repos if 'user/repos' in u and 'page=1' in u else []
+  if 'contents/.gitfree.json' in u:
+   idx=next(i for i,r in enumerate(repos) if r['name']==u.split('/')[4])
+   meta={'version':['0.6.1','1.2.0','0.4.0','0.8.2','2.1.0','0.3.0'][idx],'progress':[68,91,76,45,100,24][idx],'phase':['Alfa','Beta','Desarrollo','Desarrollo','Publicado','Prototipo'][idx],'description':repos[idx]['description'],'media':[]}
+   result={'content':base64.b64encode(json.dumps(meta).encode()).decode(),'sha':'test'}
   r.fulfill(body=json.dumps(result),content_type='application/json')
  else:r.fulfill(path='ui/'+u.split('?')[0])
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
- for w,h in [(1440,1060),(390,844)]:
+ for w,h in [(1440,1220),(390,844)]:
   p=b.new_page(viewport={'width':w,'height':h})
   errors=[]
   p.on("console",lambda msg:print(msg.text))

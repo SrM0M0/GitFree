@@ -1,4 +1,5 @@
 'use strict';
+const cards=new Map();
 const $=id=>document.getElementById(id);
 const paths={
  home:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -61,7 +62,7 @@ async function load(){
    if(all.size===before)throw Error('paginación');
   }
   if(run!==seq)return;
-  repos=[...all.values()];key='gf-pins-'+user.id;pins=new Set(JSON.parse(read(key)||'[]'));
+  cards.clear();repos=[...all.values()];key='gf-pins-'+user.id;pins=new Set(JSON.parse(read(key)||'[]'));
   $('avatar').textContent=user.login[0].toUpperCase();$('user').textContent=user.login;
   $('sync').textContent=user.login+' · Actualizado a las '+new Date().toLocaleTimeString('es-ES');
   $('status').textContent='';$('dash').hidden=false;render();
@@ -98,8 +99,9 @@ function render(reset=true){
  page=Math.min(page,Math.max(0,Math.ceil(total/per)-1));
  $('list').innerHTML=visible.slice(page*per,(page+1)*per).map(r=>{
   const color=palette[Math.abs(r.id)%palette.length],p=pins.has(r.id);
-  return '<div class="repo">'+tile(r,color)+'<div class="info"><button data-id="'+r.id+'"><span class="clip">'+esc(r.full_name)+'</span>'+(r.private?icon('lock'):'')+'</button><p>'+esc(r.description||'')+'</p><div class="meta"><span><i class="dot" style="--t:'+palette[Math.max(0,langs.findIndex(([l])=>l===(r.language||'Sin clasificar')))%6]+'"></i>'+esc(r.language||'Sin clasificar')+'</span><span>'+icon('star')+r.stars_count+'</span><span>'+size(r.size)+'</span><time>'+date(r.updated_at)+'</time>'+(r.archived?'Archivado':'')+'</div></div><button aria-label="Favorito local" aria-pressed="'+p+'" class="pin '+(p?'on':'')+'" data-pin="'+r.id+'">'+icon('star')+'</button><a aria-label="Abrir en Forgejo" href="'+esc(base(r))+'">'+icon('arrow')+'</a></div>';
+  return '<div class="repo">'+tile(r,color)+'<div class="info"><button data-id="'+r.id+'"><span class="clip">'+esc(r.full_name)+'</span>'+(r.private?icon('lock'):'')+'</button><p>'+esc(r.description||'')+'</p><div class="meta"><span><i class="dot" style="--t:'+palette[Math.max(0,langs.findIndex(([l])=>l===(r.language||'Sin clasificar')))%6]+'"></i>'+esc(r.language||'Sin clasificar')+'</span><span>'+icon('star')+r.stars_count+'</span><span>'+size(r.size)+'</span><time>'+date(r.updated_at)+'</time>'+(r.archived?'Archivado':'')+'</div><div class="progress" id="card-'+r.id+'"></div></div><button aria-label="Favorito local" aria-pressed="'+p+'" class="pin '+(p?'on':'')+'" data-pin="'+r.id+'">'+icon('star')+'</button><a aria-label="Abrir en Forgejo" href="'+esc(base(r))+'">'+icon('arrow')+'</a></div>';
  }).join('')||'<div class="repo"><p>'+(repos.length?'Sin coincidencias. Prueba otro filtro o marca un favorito.':'Crea o importa tu primer repositorio para empezar.')+'</p></div>';
+ fillCards(visible.slice(page*per,(page+1)*per));
  $('pager').innerHTML=total>per?'<button data-step="-1" '+(page?'':'disabled')+'>Anterior</button> '+(page+1)+' / '+Math.ceil(total/per)+' <button data-step="1" '+((page+1)*per>=total?'disabled':'')+'>Siguiente</button>':'';
 }
 $('pager').onclick=e=>{if(e.target.dataset.step){page+=+e.target.dataset.step;render(false);$('list').scrollIntoView()}};
@@ -116,7 +118,7 @@ $('export').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='gitfree.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $('close').onclick=()=>$('detail').close();
-$("detail").onclose=()=>{detailSeq++; $("results").replaceChildren()};
+$("detail").onclose=()=>{releaseMedia();detailSeq++; $("results").replaceChildren()};
 function detail(r){
  const root=base(r),ref=encodeURIComponent(r.default_branch);
  $('name').textContent=r.full_name;
@@ -128,13 +130,14 @@ function detail(r){
   try{await navigator.clipboard.writeText(r[k]);e.target.textContent='Copiado ✓'}
   catch{const input=$('links').querySelector('input');input.hidden=false;input.value=r[k];input.select()}
  };
- const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15'],['Proyecto','profile']];
+ const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15'],['Ajustes','profile'],['Ficha','card']];
  $('tabs').innerHTML=tabs.map(([t],i)=>'<button data-tab="'+i+'">'+t+'</button>').join('');
  async function show(i){
-  const run=++detailSeq;
-  [...$('tabs').children].forEach((el,j)=>el.classList.toggle('on',i===j));
+  releaseMedia();const run=++detailSeq;
+  [...$('tabs').children].forEach((el,j)=>el.classList.toggle('on',i===+el.dataset.tab));
   $('results').textContent='Consultando…';
   try{
+   if(i===6){await projectCard(r,run);return}
    if(i===5){await profile(r,root,run);return}
    const data=await api('/repos'+root+'/'+tabs[i][1]);
    if(run!==detailSeq)return;
@@ -148,9 +151,9 @@ function detail(r){
   }catch{if(run===detailSeq)$('results').textContent='Sección no disponible. Revisa los permisos o abre el proyecto en Forgejo.'}
  }
  $('tabs').onclick=e=>{if(e.target.dataset.tab)show(+e.target.dataset.tab)};
- $('detail').showModal();show(0);
+ $('tabs').prepend($('tabs').lastElementChild);
+ $('detail').showModal();show(6);
 }
-load();
 
 function tile(r,color){
  let content=esc(r.name.slice(0,2).toUpperCase());
@@ -220,3 +223,82 @@ async function profile(r,root,run){
  if($('commit'))$('commit').onclick=()=>write(false);
  if($('avatarSave'))$('avatarSave').onclick=()=>write(true);
 }
+const mediaUrls=new Set();
+function releaseMedia(){for(const url of mediaUrls)URL.revokeObjectURL(url);mediaUrls.clear()}
+const phases=['Idea','Prototipo','Desarrollo','Alfa','Beta','Publicado','En pausa'];
+const mediaPattern=/^\.gitfree\/media\/[a-f0-9-]+\.(png|jpg|webp|mp4|webm)$/;
+function cardData(r){
+ if(!cards.has(r.id)){
+  cards.set(r.id,api('/repos'+base(r)+'/contents/.gitfree.json').then(f=>{
+   if(!f.content||f.size>65536)throw Error('Ficha inválida');
+   const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content),c=>c.charCodeAt(0))));
+   if(!Number.isInteger(d.progress)||d.progress<0||d.progress>100||!phases.includes(d.phase)||typeof d.version!=='string'||typeof d.description!=='string'||!Array.isArray(d.media))throw Error('Ficha inválida');
+   return {...d,sha:f.sha,media:d.media.filter(p=>typeof p==='string'&&mediaPattern.test(p)).slice(0,8)};
+  }).catch(e=>['404','409'].includes(e.message)?null:{error:true}));
+ }
+ return cards.get(r.id);
+}
+let listSeq=0;
+function fillCards(batch){
+ const id=++listSeq;
+ async function worker(){
+  while(id===listSeq&&batch.length){
+   const r=batch.shift(),c=await cardData(r),node=$('card-'+r.id);
+   if(!node||id!==listSeq||!c||c.error)continue;
+   node.innerHTML='<span class="clip">'+esc(c.version)+'</span><span>'+esc(c.phase)+'</span><progress max="100" value="'+c.progress+'"></progress><b>'+c.progress+'%</b>';
+   if(c.description)node.parentElement.querySelector('p').textContent=c.description;
+  }
+ }
+ for(let i=0;i<3;i++)worker();
+}
+async function projectCard(r,run){
+ const d=await cardData(r);
+ if(run!==detailSeq)return;
+ if(d?.error){$('results').textContent='No se pudo leer .gitfree.json. Comprueba el formato y los permisos.';return}
+ const data=d||{phase:'Desarrollo',progress:0,version:'',description:r.description||'',media:[]};
+ const canWrite=r.permissions?.push||r.permissions?.admin;
+ $('results').innerHTML='<div class="summary"><div class="between"><b>'+esc(data.phase)+' · '+esc(data.version||'Sin versión')+'</b><strong>'+ (d?data.progress+'%':'Sin estimación')+'</strong></div><progress max="100" value="'+data.progress+'"></progress><p id="description">'+esc(data.description||'Sin descripción')+'</p></div><div id="gallery"></div>'+
+ (canWrite?'<details id="editor"><summary>Editar ficha y multimedia</summary><form id="cardForm"><label>Versión<input id="version" maxlength="32" placeholder="0.4.0"></label><label>Fase<select id="phase">'+phases.map(p=>'<option>'+p+'</option>').join('')+'</select></label><label>Progreso (%)<input type="number" step="1" min="0" max="100" id="percent" required></label><label class="wide">Descripción<textarea id="descriptionText" maxlength="4000"></textarea></label><label class="wide">Añadir fotos o vídeos<input id="uploads" type="file" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"></label><p class="wide">Máximo 8 elementos y 12 MiB nuevos por guardado. Desmarca los que quieras retirar de la ficha. Las versiones anteriores siguen en Git.</p><div id="keep" class="wide"></div><input id="cardToken" type="password" autocomplete="off" placeholder="Token write:repository" aria-label="Token de escritura" required><button class="primary">Guardar ficha</button></form><p id="message" role="status"></p></details>':'');
+ for(const [i,path] of data.media.entries()){
+  const video=/\.(mp4|webm)$/.test(path),el=document.createElement(video?'video':'img');
+  if(video){el.controls=true;el.preload='metadata';el.playsInline=true}else el.alt='Imagen '+(i+1);
+  $('gallery').append(el);
+  if(canWrite)$('keep').insertAdjacentHTML('beforeend','<label><input type="checkbox" checked value="'+i+'"> Conservar '+(video?'vídeo ':'imagen ')+(i+1)+'</label>');
+  const type={png:'image/png',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4',webm:'video/webm'}[path.split('.').pop()];
+  fetch('/api/v1/repos'+base(r)+'/raw/'+path,{credentials:token?'omit':'same-origin',headers:token?{Authorization:'token '+token}:{},redirect:'error'}).then(async response=>{
+   if(!response.ok)throw Error();
+   const blob=await response.blob();
+   if(run!==detailSeq)return;
+   el.src=URL.createObjectURL(blob.slice(0,blob.size,type));mediaUrls.add(el.src);
+  }).catch(()=>el.replaceWith('Archivo '+(i+1)+' no disponible'));
+ }
+ if(!canWrite)return;
+ $('version').value=data.version;$('phase').value=data.phase;$('percent').value=data.progress;$('descriptionText').value=data.description;
+ $('cardForm').onsubmit=async e=>{
+  e.preventDefault();
+  const msg=$('message'),btn=e.submitter,once=$('cardToken').value.trim();$('cardToken').value='';
+  const next={version:$('version').value.trim(),phase:$('phase').value,progress:Number($('percent').value),description:$('descriptionText').value.trim(),media:[...$('keep').querySelectorAll(':checked')].map(b=>data.media[+b.value])};
+  const uploads=[...$('uploads').files];
+  if(uploads.length+next.media.length>8||uploads.reduce((n,f)=>n+f.size,0)>12582912){msg.textContent='Reduce el tamaño o el número de archivos.';return}
+  if(!confirm('¿Guardar la ficha en '+r.full_name+' · '+r.default_branch+'?'))return;
+  btn.disabled=true;msg.textContent='Guardando…';
+  try{
+   const files=[];
+   for(const file of uploads){
+    const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'}[file.type];
+    if(!ext||!file.size)throw Error('Formato no admitido o archivo vacío.');
+    const path='.gitfree/media/'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')+'.'+ext;
+    const content=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=fail;reader.readAsDataURL(file)});
+    files.push({operation:'create',path,content});next.media.push(path);
+   }
+   const content=btoa(Array.from(new TextEncoder().encode(JSON.stringify(next,null,2)+'\n'),b=>String.fromCharCode(b)).join(''));
+   files.push({operation:d?'update':'create',path:'.gitfree.json',sha:d?.sha,content});
+   if(run!==detailSeq)return;
+   const res=await fetch('/api/v1/repos'+base(r)+'/contents',{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'token '+once,'Content-Type':'application/json'},body:JSON.stringify({branch:r.default_branch,message:'Actualizar ficha de proyecto',files})});
+   if(!res.ok)throw Error('Error '+res.status+'. Comprueba permisos, tamaño, rama y posibles cambios simultáneos.');
+   cards.delete(r.id);
+   if(run===detailSeq){render(false);await projectCard(r,run);if(run===detailSeq)$('results').insertAdjacentHTML('afterbegin','<p role="status">Ficha guardada en Git.</p>')}
+  }catch(err){msg.textContent=err.message}finally{btn.disabled=false}
+ };
+}
+load();

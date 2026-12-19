@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     else:
         print('Sesión web disponible')
     page.get_by_text('tester/demo',exact=True).click()
+    page.click('[data-tab="0"]')
     page.wait_for_timeout(800)
     print(page.inner_text('#results')[:200])
     page.locator('#results a').first.wait_for()
@@ -45,3 +46,21 @@ with sync_playwright() as pw:
     with page.expect_response('**/demo/avatar') as result:
         page.click('#avatarSave')
     assert result.value.ok, result.value.status
+    page.click('[data-tab="6"]')
+    for percent in ['68','71']:
+        page.click('#editor summary')
+        page.fill('#percent',percent)
+        page.fill('#version','0.4.0')
+        page.fill('#descriptionText','Juego de prueba · España')
+        if percent=='68':
+            page.set_input_files('#uploads',{'name':'foto.png','mimeType':'image/png','buffer':base64.b64decode(image)})
+        page.fill('#cardToken',os.environ['GF_WRITE'])
+        with page.expect_response('**/demo/contents') as answer:
+            page.click('#cardForm button')
+        print('Ficha',answer.value.status)
+        if not answer.value.ok:
+            print(answer.value.text()[:300])
+        assert answer.value.ok
+        page.wait_for_function("document.querySelector('.summary strong')?.textContent==='"+percent+"%'")
+        page.wait_for_function("document.querySelector('#gallery img')?.naturalWidth===64")
+        assert 'España' in page.inner_text('#description')

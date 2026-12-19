@@ -93,3 +93,22 @@ dialog::backdrop{background:#030712af;backdrop-filter:blur(5px)}
 #results code{display:block;background:var(--bg);padding:10px;margin:10px 0;white-space:pre-wrap}
 #results button{margin:6px 0}
 #tabs{flex-wrap:wrap}
+.progress:not(:empty){display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--gray);font-size:12px}
+.progress b,.summary strong,summary{color:var(--accent)}
+progress{appearance:none;display:block;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;background:var(--stroke);accent-color:var(--accent)}
+progress::-webkit-progress-bar{background:var(--stroke)}
+progress::-webkit-progress-value{background:linear-gradient(100deg,var(--blue),var(--accent));border-radius:8px}
+.progress progress{max-width:145px;flex:1;min-width:30px}
+.summary{background:var(--bg);border-radius:12px;padding:18px}
+.summary progress{margin:12px 0}
+#description{white-space:pre-wrap;color:var(--fg)}
+#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;margin:12px 0}
+#gallery>*{width:100%;max-height:340px;object-fit:contain;background:var(--bg);border-radius:10px}
+#cardForm label:not(#keep label){display:flex;flex-direction:column;gap:5px;flex:1;min-width:120px}
+#cardForm .wide{flex-basis:100%!important}
+#keep label{display:block}
+#cardForm #descriptionText{min-height:100px}
+#editor{padding:10px 0}
+#tabs{overflow:visible}
+dialog{max-width:94vw}
+@media(prefers-reduced-motion:no-preference){a,button,.repo{transition:background .15s,color .15s}dialog[open]{animation:open .16s ease-out}@keyframes open{from{opacity:0;transform:translateY(6px)}}}
