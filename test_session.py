@@ -4,7 +4,8 @@ from playwright.sync_api import sync_playwright
 base='http://127.0.0.1:13080'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/google-chrome')
-    page=browser.new_page()
+    context=browser.new_context()
+    page=context.new_page()
     page.set_default_timeout(10000)
     page.on('response', lambda r: print(r.status,r.url.split('?')[0]) if '/api/v1/' in r.url else None)
     page.on('pageerror',lambda e: print(str(e)))
@@ -91,7 +92,7 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#from')?.innerText.includes('tarea-interfaz')")
     page.select_option('#from',label='tarea-interfaz')
     compare=page.get_attribute('#comparePR','href')
-    check=browser.contexts[0].new_page()
+    check=context.new_page()
     response=check.goto(base+compare)
     print('Comparar',response.status,check.url)
     assert response.ok and 'interfaz.txt' in check.inner_text('body')
@@ -99,6 +100,8 @@ with sync_playwright() as pw:
     page.fill('[name="branch"]','agentes/pruebas')
     page.fill('[name="secret"]',os.environ['GF_WRITE'])
     page.click('#forkForm button')
+    page.wait_for_timeout(500)
+    print(page.inner_text("#newBranch"))
     page.wait_for_function("document.querySelector('#newBranch p').innerText.includes('Rama creada')")
     assert page.locator('#from option:checked').inner_text()=='agentes/pruebas'
     print('Dos forks privados, PR abierta y rama de agente verificados')
