@@ -29,6 +29,7 @@ with sync_playwright() as pw:
   p.evaluate("document.getElementById('sync').textContent='Equipo · Datos de demostración'")
   p.screenshot(path=f'GitFree-{w}.png')
   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  assert p.evaluate("Array.from(document.querySelectorAll('nav button')).every(el=>el.clientWidth>=el.scrollWidth)")
   p.locator('.pin').first.click()
   p.locator('[data-view="2"]').click()
   assert p.locator('.repo').count()==1

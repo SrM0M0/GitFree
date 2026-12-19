@@ -133,7 +133,6 @@ function detail(r){
   const run=++detailSeq;
   [...$('tabs').children].forEach((el,j)=>el.classList.toggle('on',i===j));
   $('results').textContent='Consultando…';
-  if(r.empty&&i<2){$('results').textContent='Repositorio vacío.';return}
   try{
    const data=await api('/repos'+root+'/'+tabs[i][1]);
    if(run!==detailSeq)return;

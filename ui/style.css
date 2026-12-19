@@ -80,3 +80,9 @@ dialog::backdrop{background:#030712af;backdrop-filter:blur(5px)}
 @media(max-width:1180px){.grid{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.stat i{position:static;margin-bottom:8px}}
 @media(max-width:940px){aside{width:auto;position:static;padding:0 4%;border:0}nav{display:flex;overflow:auto;padding-bottom:10px}nav label,footer{display:none}nav a,nav button{width:auto}.brand{padding:12px 0}main{margin:0}header{height:64px}.stat{padding:13px}}
 @media(max-width:650px){#stats{grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.side{grid-template-columns:1fr}.stat b{font-size:23px}.stat i{position:absolute;top:auto;bottom:12px;right:10px;width:28px;height:28px;margin:0}.stat:last-child i,kbd,.primary span,#bell,.tile{display:none}.tools{gap:4px}.tools button{padding:7px}.search{flex:1}.search input{font-size:16px}.row{align-items:flex-start;flex-direction:column;padding:15px}.repo{padding:15px;gap:5px}.meta{gap:6px 10px}h1{font-size:22px}#sync{font-size:11px}#export{font-size:12px;padding:8px;white-space:nowrap}section{padding-top:18px}.primary{padding:9px}#login{padding:20px}#tabs{flex-wrap:nowrap;overflow:auto;padding-bottom:6px}}
+@media(max-width:940px){
+ nav>*{flex:none}
+ nav{scrollbar-width:thin;scrollbar-color:var(--stroke) transparent}
+ nav a,nav button{gap:7px;padding:10px}
+}
+@media(max-width:380px){.stat i{display:none}.stat b{font-size:20px}.tools button{padding:4px}}
