@@ -1,6 +1,6 @@
-# GitFree · 0.1.0
+# GitFree · 0.4.0
 
-Servidor Git privado para equipos pequeños. Usa [Forgejo 15 LTS](https://forgejo.org/docs/v15.0/admin/installation/docker/) con SQLite y un volumen Docker. Incluye interfaz web, organizaciones, permisos, incidencias, revisión de cambios, wikis, versiones y Git LFS. Los proyectos se guardan en tu servidor. Este repositorio público contiene la configuración de despliegue.
+Servidor Git privado autogestionado. Usa [Forgejo 15 LTS](https://forgejo.org/docs/v15.0/admin/installation/docker/) con SQLite y un volumen Docker. Incluye interfaz web, organizaciones, permisos, incidencias, revisión de cambios, wikis, versiones y Git LFS. Los proyectos se guardan en tu servidor. Este repositorio público contiene la configuración de despliegue.
 
 ## Primer arranque en Ubuntu
 
@@ -14,7 +14,7 @@ bash gitfree admin SrM0M0 correo@example.com
 
 Sustituye el correo antes de ejecutar el comando. Arranca el servicio, espera a que responda y crea el administrador. Guarda la contraseña temporal que aparece en la consola. Entra en http://127.0.0.1:3080/ desde el servidor, cámbiala y activa el segundo factor. Para entrar desde otro PC por túnel usa `ssh -L 3080:127.0.0.1:3080 usuario@servidor` y abre la misma URL.
 
-El registro está cerrado. Crea cuentas desde la administración. Los repositorios son privados por defecto. Los ejecutores de Actions en la instancia están desactivados.
+El registro está cerrado. Crea cuentas desde la administración. Se fuerza la creación de repositorios privados. Revisa por separado los proyectos existentes, colaboradores, equipos, claves de despliegue y tokens. Los ejecutores de Actions en la instancia están desactivados.
 
 ## Acceso desde varios equipos por Tailscale
 
@@ -37,3 +37,77 @@ Para Unity, instala Git LFS en cada cliente. Antes de añadir binarios nuevos us
 - Para recuperar en otra máquina, clona la misma versión de GitFree, configura .env y coloca ambos archivos en backups/. Antes del primer arranque ejecuta `bash gitfree restore backups/NOMBRE.tar.gz`. Usa solo copias propias de confianza. Se verifica la suma y se rechaza un volumen con datos. Comprueba el acceso y clona un proyecto antes de retirar la instancia anterior.
 
 No uses `docker compose down -v` en producción, elimina el volumen. Para ensayar en el mismo servidor usa otro COMPOSE_PROJECT_NAME y otros puertos. El script test.sh está destinado a un entorno desechable y crea y elimina su propio volumen de prueba.
+
+## Panel GitFree
+
+Selecciona **Panel GitFree** en la barra superior o abre [el panel local](http://127.0.0.1:3080/assets/gitfree/index.html). El servicio auxiliar `panel` instala los recursos estáticos y termina. Es normal que aparezca como Exited (0). Solo Forgejo queda en ejecución. No hay un segundo puerto web ni acceso al socket Docker.
+
+- Pulsa `/` para buscar por propietario, nombre, descripción o lenguaje. Los indicadores y el CSV se limitan a los resultados filtrados, incluidas las páginas que no se ven en pantalla.
+- El gráfico cuenta repositorios por lenguaje principal. El tamaño suma los valores que devuelve la API en KiB. No representa el espacio libre del servidor ni una medición de los objetos LFS.
+- La estrella a la derecha guarda un favorito local por cuenta y navegador. El contador de estrellas junto al lenguaje refleja las estrellas de Forgejo.
+- Pulsa el nombre para ver hasta 15 elementos por pestaña, copiar la dirección de clonación o descargar un ZIP. La flecha abre el proyecto en Forgejo.
+- Las altas, importaciones, comparaciones y cambios de permisos se realizan en Forgejo con los permisos de la cuenta que tiene la sesión web.
+- En Forgejo 15, el panel necesita un token de lectura aunque ya hayas iniciado sesión en la web. Ve a Ajustes → Aplicaciones. Crea un token con los permisos mínimos `read:user`, `read:repository` y `read:issue`. Utiliza la misma cuenta del navegador. El panel conserva el token solo en memoria. Pulsa el botón de desconexión junto al CSV o recarga para desconectarlo y revócalo desde Aplicaciones si ya no lo necesitas. No compartas el CSV si contiene datos privados.
+
+### Actualizar una instalación 0.1.0
+
+Desde el mismo directorio y con el mismo nombre de proyecto Compose, ejecuta:
+
+```bash
+bash gitfree backup
+git pull --ff-only
+bash gitfree up
+```
+
+El instalador gestiona `gitea/public/assets/gitfree/` y `gitea/templates/custom/extra_links.tmpl` en el volumen. Si añadiste enlaces manualmente, intégralos en extra_links.tmpl antes de arrancar. Para aplicar cambios de plantilla con Forgejo ya iniciado usa `docker compose restart forge`.
+
+### Pruebas
+
+GitHub Actions ejecuta las pruebas de interfaz en Chrome con datos simulados y guarda capturas de escritorio y móvil en GitFree-UI. Después crea un servidor temporal con un repositorio privado para probar Git, la vista de commits y la recuperación de una copia. Las pruebas usan Chrome, Python con Playwright, Node, Git y Docker Compose del runner de Linux.
+
+## 0.4.0 · Ficha de proyecto
+
+Pulsa el nombre y abre **Personalizar**. El panel calcula porcentajes con los bytes clasificados por Forgejo y busca manifiestos en la raíz. El análisis local funciona también para subproyectos si indicas su carpeta. Un repositorio recién creado puede tardar en mostrar estadísticas.
+
+Puedes abrir una licencia existente o añadir un archivo LICENSE revisado por ti. La detección comprueba nombres convencionales de archivo. No determina los derechos de uso del contenido. Puedes cargar una plantilla disponible en tu servidor, rellenar los campos pendientes o pegar un texto propio. El administrador del proyecto puede cambiar el icono con un PNG o JPEG cuadrado. El panel lo convierte en un PNG de 256 px.
+
+Cada escritura necesita confirmación y un token separado con permiso write:repository. Usa un token de la misma cuenta con el alcance más limitado disponible y revócalo al terminar. El formulario vacía la credencial después de usarla. Se aplican las protecciones de rama del servidor. Si una rama está protegida, crea el archivo en otra rama mediante el editor de Forgejo y abre una solicitud de cambios.
+
+## Compilaciones en una máquina de trabajo
+
+Usa una VM de compilación independiente con Python 3.11 o posterior. Clona el proyecto de confianza y GitFree en carpetas hermanas. Descarga los objetos LFS antes de compilar. Desde GitFree, para detectar sin ejecutar y después generar un paquete de prueba Android:
+
+```bash
+python build.py ../MiApp
+python build.py ../MiApp --type android --trusted
+```
+
+El segundo comando ejecuta código de terceros con los permisos del usuario local. La copia temporal no es una barrera de seguridad. Usa un clon limpio, sin credenciales ni enlaces simbólicos. No ejecutes proyectos desconocidos ni montes los datos del servidor en la VM. El panel muestra los comandos y no ejecuta builds remotas. Las herramientas de compilación pueden necesitar red para resolver dependencias.
+
+| Tipo | Requisito en el equipo de trabajo | Salida prevista |
+|---|---|---|
+| android | JDK, SDK Android y wrapper Gradle | APK debug mediante assembleDebug |
+| unity | Editor activado de la versión del proyecto, módulo del destino y escenas configuradas. Define UNITY_EDITOR con la ruta al ejecutable | Player para Windows o Linux |
+| godot | GODOT_EDITOR o godot, plantillas y preset Windows Desktop o Linux | Ejecutable y datos |
+| node | npm, package-lock.json y script build | Contenido de dist, build u out |
+| dotnet | SDK .NET y un proyecto .csproj | dotnet publish Release |
+| go | Compilador Go, go.mod y paquete main | Ejecutable nativo |
+| rust | Cargo y Cargo.lock | Binarios release |
+| python | pip y pyproject.toml | Wheel sin dependencias |
+
+```bash
+python build.py ../MiJuego --type unity --target windows --trusted
+python build.py ../MiJuego --type godot --target linux --trusted
+```
+
+El resultado se guarda en artifacts/ como ZIP con suma SHA-256. Usa --output para otro directorio fuera del proyecto. No se incluyen SDK, licencias, certificados de firma ni publicación automática. Comprueba el paquete en su plataforma antes de adjuntarlo a una versión de Forgejo.
+
+### Avance, versión y multimedia
+
+Abre el nombre del repositorio → **Ficha** → **Editar ficha y multimedia**. Se necesita permiso de escritura. Puedes fijar una fase, una versión informativa, un porcentaje entero entre 0 y 100 y una descripción de hasta 4000 caracteres. No se crean etiquetas ni publicaciones automáticamente. La descripción de GitFree se guarda por separado de la descripción corta de Forgejo.
+
+Adjunta hasta ocho imágenes PNG, JPEG o WebP y vídeos MP4 o WebM en total. El límite de archivos nuevos es 12 MiB por guardado y puede ser menor si el servidor aplica restricciones. Usa clips cortos que admita tu navegador. Para contenido pesado conviene usar LFS o adjuntarlo a una versión del proyecto.
+
+Un único commit guarda los archivos en `.gitfree/media/` y la ficha en `.gitfree.json` en la rama predeterminada. Se comprueba el identificador de la ficha previa para detectar ediciones simultáneas. Si otro colaborador se adelanta, actualiza el panel y revisa sus cambios. Retirar elementos de la galería quita sus referencias, los archivos permanecen en el repositorio y en el historial. No subas información sensible.
+
+El listado carga solo las fichas visibles, en grupos de hasta tres peticiones simultáneas. Reutiliza los resultados durante la sesión. El botón de actualizar vuelve a consultar Forgejo. Los archivos multimedia se descargan al abrir la ficha y los vídeos no se reproducen automáticamente.

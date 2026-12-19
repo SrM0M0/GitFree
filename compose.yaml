@@ -1,5 +1,25 @@
 services:
+  panel:
+    image: busybox:1.37
+    restart: "no"
+    volumes:
+      - storage:/data
+      - ./ui:/src:ro
+      - ./extra_links.tmpl:/link.tmpl:ro
+    command:
+      - sh
+      - -ec
+      - |
+        cd /data
+        mkdir -p gitea/public/assets/gitfree gitea/templates/custom
+        cp /src/* gitea/public/assets/gitfree/
+        cp /link.tmpl gitea/templates/custom/extra_links.tmpl
+        chown 1000:1000 gitea gitea/public gitea/public/assets gitea/templates gitea/templates/custom
+        chown -R 1000:1000 gitea/public/assets/gitfree gitea/templates/custom/extra_links.tmpl
   forge:
+    depends_on:
+      panel:
+        condition: service_completed_successfully
     image: codeberg.org/forgejo/forgejo:15
     restart: unless-stopped
     stop_grace_period: 60s
@@ -20,6 +40,7 @@ services:
       FORGEJO__service__DISABLE_REGISTRATION: "true"
       FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
       FORGEJO__repository__DEFAULT_PRIVATE: private
+      FORGEJO__repository__FORCE_PRIVATE: "true"
       FORGEJO__actions__ENABLED: "false"
     ports:
       - "${GF_BIND:-127.0.0.1}:${GF_WEB:-3080}:3000"

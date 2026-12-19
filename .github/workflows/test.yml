@@ -7,5 +7,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+      - run: pip install playwright==1.56.0
+      - run: python test_ui.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GitFree-UI
+          path: GitFree-*.png
+      - run: bash test_build.sh
       - run: bash test.sh
+        if: always()
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+          cache-disabled: true
+      - run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - run: bash test_android.sh

@@ -4,3 +4,4 @@
 backups/
 *.db*
 *.tar.gz
+artifacts/
