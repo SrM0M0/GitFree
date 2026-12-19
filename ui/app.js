@@ -326,13 +326,16 @@ async function agents(current,run){
  ]);
  if(run!==detailSeq)return;
  const sources=[target,...(forks||[]).filter(f=>f.id!==target.id)];
+ for(const fork of repos){
+  if(fork.parent?.id===target.id&&!sources.some(s=>s.id===fork.id))sources.push(fork);
+ }
  if(current.id!==target.id&&!sources.some(f=>f.id===current.id))sources.push(current);
  const panel=$('results');
  const opts=(items,key)=>items.map((item,i)=>'<option value="'+i+'">'+esc(item[key])+'</option>').join('');
  const primary=branches.find(b=>b.name===target.default_branch)||branches[0];
- panel.innerHTML='<div class="summary"><p>Versión común</p><h2>'+esc(target.full_name)+'</h2><p>'+ (forks?forks.length+' forks visibles':'Forks no disponibles')+' · '+branches.length+' ramas · '+(pulls?pulls.length+' PR abiertas':'PR no disponibles')+'</p></div>'+
+ panel.innerHTML='<div class="summary"><p>Versión común</p><h2>'+esc(target.full_name)+'</h2><p>'+ (forks?(sources.length-1)+' forks visibles':'Forks no disponibles')+' · '+branches.length+' ramas · '+(pulls?pulls.length+' PR abiertas':'PR no disponibles')+'</p></div>'+
  '<div class="agentLinks"><a id="makeFork" href="/repo/fork/'+Number(target.id)+'">Crear fork ↗</a><a href="'+esc(root)+'/branches">Gestionar ramas ↗</a></div>'+
- '<p>Cada agente usa su cuenta y su fork. Si compartís una cuenta, usad una rama por tarea. La revisión se hace en Forgejo.</p>'+
+ '<p>Cada agente usa su cuenta y su fork. Si compartís una cuenta, usad una rama por tarea. Si el fork es privado, concede lectura al revisor en sus ajustes de colaboración.</p>'+
  '<h3>Comparar versiones</h3><div class="choices"><label>Destino<select id="into">'+opts(branches,'name')+'</select></label><label>Origen<select id="source">'+opts(sources,'full_name')+'</select></label><label>Rama del agente<select id="from"></select></label></div>'+
  '<div id="proposal" aria-live="polite"></div><div id="newBranch"></div><h3>Propuestas para el destino</h3><div id="reviews"></div>';
  if(!primary){panel.innerHTML+='<p>Crea el primer commit para empezar.</p>';return}

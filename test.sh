@@ -34,4 +34,5 @@ docker compose down -v
 bash gitfree restore "$(ls -t backups/*.tar.gz | head -1)"
 git clone -b main "$url" "$tmp/copy"
 cmp "$tmp/work/README" "$tmp/copy/README"
-test ! -e "$tmp/copy/mapa.txt" && test ! -e "$tmp/copy/interfaz.txt"
+test ! -e "$tmp/copy/mapa.txt"
+test ! -e "$tmp/copy/interfaz.txt"

@@ -12,6 +12,10 @@ def route(r):
  u=r.request.url.split("localhost/")[-1]
  if u.startswith('api/'):
   result={'id':1,'login':'Equipo'} if u.endswith('/user') else repos if 'user/repos' in u and 'page=1' in u else []
+  if '/forks?' in u and 'page=1' in u:
+   result=[dict(id=30+i,full_name=n+'/Sierra',owner={'login':n},default_branch='main') for i,n in enumerate(['Mapa','Interfaz'])]
+  if '/branches?' in u and 'page=1' in u:
+   result=[{'name':'main','commit':{'id': '0' if '/Equipo/' in u else '1'}}]
   if 'contents/.gitfree.json' in u:
    idx=next(i for i,r in enumerate(repos) if r['name']==u.split('/')[4])
    meta={'version':['0.6.1','1.2.0','0.4.0','0.8.2','2.1.0','0.3.0'][idx],'progress':[68,91,76,45,100,24][idx],'phase':['Alfa','Beta','Desarrollo','Desarrollo','Publicado','Prototipo'][idx],'description':repos[idx]['description'],'media':[]}
@@ -38,6 +42,11 @@ with sync_playwright() as pw:
   p.locator('[data-view="2"]').click()
   assert p.locator('.repo').count()==1
   p.locator('[data-id]').first.click()
+  p.locator('[data-tab="6"]').click()
+  p.wait_for_selector('#comparePR')
+  assert p.locator('#comparePR').get_attribute('href')=='/Equipo/Sierra/compare/main...Mapa:main'
+  p.screenshot(path=f'GitFree-Agentes-{w}.png')
+  assert p.evaluate("document.getElementById('detail').scrollWidth<=document.getElementById('detail').clientWidth")
   p.locator('[data-tab="2"]').click()
   p.keyboard.press('Escape')
   p.locator('[data-view="0"]').click()

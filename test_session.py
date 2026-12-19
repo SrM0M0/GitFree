@@ -80,6 +80,8 @@ with sync_playwright() as pw:
         page.wait_for_function("document.querySelector('#gallery video')?.videoWidth===64")
         assert 'España' in page.inner_text('#description')
     page.click('[data-tab="6"]')
+    page.wait_for_timeout(700)
+    print(page.inner_text('#results')[:600])
     page.wait_for_function("document.querySelector('#source')?.options.length===3")
     page.select_option('#source',label='mapa/demo')
     page.wait_for_function("document.querySelector('#from')?.innerText.includes('tarea-mapa')")
