@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     with page.expect_response('**/demo/avatar') as result:
         page.click('#avatarSave')
     assert result.value.ok, result.value.status
-    page.click('[data-tab="6"]')
+    page.click('[data-tab="7"]')
     for percent in ['68','71']:
         page.click('#editor summary')
         page.fill('#percent',percent)
@@ -79,3 +79,24 @@ with sync_playwright() as pw:
         page.wait_for_function("document.querySelector('#gallery img')?.naturalWidth===64")
         page.wait_for_function("document.querySelector('#gallery video')?.videoWidth===64")
         assert 'España' in page.inner_text('#description')
+    page.click('[data-tab="6"]')
+    page.wait_for_function("document.querySelector('#source')?.options.length===3")
+    page.select_option('#source',label='mapa/demo')
+    page.wait_for_function("document.querySelector('#from')?.innerText.includes('tarea-mapa')")
+    page.select_option('#from',label='tarea-mapa')
+    assert 'Cambios del mapa' in page.inner_text('#reviewPR')
+    page.select_option('#source',label='interfaz/demo')
+    page.wait_for_function("document.querySelector('#from')?.innerText.includes('tarea-interfaz')")
+    page.select_option('#from',label='tarea-interfaz')
+    compare=page.get_attribute('#comparePR','href')
+    check=browser.contexts[0].new_page()
+    response=check.goto(base+compare)
+    print('Comparar',response.status,check.url)
+    assert response.ok and 'interfaz.txt' in check.inner_text('body')
+    page.click('#newBranch summary')
+    page.fill('[name="branch"]','agentes/pruebas')
+    page.fill('[name="secret"]',os.environ['GF_WRITE'])
+    page.click('#forkForm button')
+    page.wait_for_function("document.querySelector('#newBranch p').innerText.includes('Rama creada')")
+    assert page.locator('#from option:checked').inner_text()=='agentes/pruebas'
+    print('Dos forks privados, PR abierta y rama de agente verificados')
