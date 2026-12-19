@@ -1,4 +1,4 @@
-# GitFree · 0.5.0
+# GitFree · 0.6.0
 
 Servidor Git privado autogestionado. Usa [Forgejo 15 LTS](https://forgejo.org/docs/v15.0/admin/installation/docker/) con SQLite y un volumen Docker. Incluye interfaz web, organizaciones, permisos, incidencias, revisión de cambios, wikis, versiones y Git LFS. Los proyectos se guardan en tu servidor. Este repositorio público contiene la configuración de despliegue.
 
@@ -135,3 +135,54 @@ git worktree add --track -b agentes/interfaz ../juego-interfaz origin/agentes/in
 ```
 
 Asigna una carpeta por agente. En Unity, reparte escenas, prefabs y archivos binarios para minimizar conflictos. Guarda cada asset junto a su archivo .meta. Reserva los cambios de versión y de .gitfree.json para quien integre el conjunto. Antes de compilar cambios de un fork, revisa sus scripts y dependencias en un entorno aislado.
+
+## 0.6.0 · GitFree Guard
+
+Agente local de revisión para CPU. Funciona sobre un clon que hayas preparado y mantengas actualizado. Analiza el árbol de trabajo, incluidos archivos sin commit, excepto directorios .git. Usa un clon limpio por rama y una salida privada diferente para cada proyecto. No se conecta a Forgejo ni descarga repositorios. No tiene permiso para fusionar, borrar o modificar código en el modo de vigilancia.
+
+### Vigilancia en Docker
+
+En Ubuntu instala ClamAV y el actualizador de firmas en el host. Comprueba que FreshClam ha terminado la primera descarga antes de confiar en el resultado.
+
+```bash
+sudo apt install clamav clamav-freshclam
+sudo systemctl enable --now clamav-freshclam
+clamscan --version
+export GF_SOURCE="$(realpath ../MiProyecto)"
+export GF_REPORTS="$HOME/gitfree-informes/MiProyecto"
+export GF_UID="$(id -u)" GF_GID="$(id -g)"
+mkdir -p -m 700 "$GF_REPORTS"
+docker compose -p guard-miproyecto -f compose.guard.yaml up --build -d
+```
+
+Ejecuta Docker como usuario sin privilegios de root. Configura GF_SOURCE y GF_REPORTS como rutas absolutas independientes. Conserva estas variables para ejecutar comandos de Compose posteriores. El contenedor lee /var/lib/clamav del host. Usa GF_SIGNATURES si las bases residen en otro lugar. No monta el socket de Docker, no tiene red y mantiene el clon en solo lectura. El proceso termina cada pasada antes de esperar GF_INTERVAL segundos (1800 por defecto). Vuelve a calcular la huella de todos los archivos dos veces por pasada. Amplía el intervalo en proyectos grandes. El límite inicial es 4 CPU y 8 GiB. Puedes cambiar GF_GUARD_CPUS y GF_GUARD_RAM. En una VM de 32 GiB deja margen para Linux, la caché y el resto de procesos.
+
+Abre index.html en la carpeta de informes o ve a GitFree → repositorio → Revisión y selecciona report.json. El visor lee el JSON localmente. El informe no está firmado ni vinculado automáticamente al repositorio seleccionado. Comprueba la fecha, la ruta de procedencia y la huella. Si el agente se detiene, el último informe permanece en disco.
+
+### Revisión, referencia y compilación
+
+Para el uso directo instala Python 3.11 o posterior, clamscan con soporte para --fail-if-cvd-older-than y las herramientas del proyecto. Usa una VM desechable de compilación con una copia de GitFree de confianza separada del código revisado. No montes secretos, volúmenes del servidor ni credenciales de administrador. No uses simultáneamente la salida del vigilante y la del compilador.
+
+```bash
+python3 -B guard.py ../MiProyecto --output ../revision
+python3 -B guard.py ../MiProyecto --output ../revision --baseline HUELLA_REVISADA
+python3 -B guard.py ../MiProyecto --output ../revision --log ../errores.log
+python3 -B guard.py ../MiProyecto --output ../revision --build android --trusted --approve HUELLA_REVISADA
+```
+
+Sustituye HUELLA_REVISADA por la huella SHA-256 del árbol que hayas comprobado. No es el identificador de commit. La referencia guarda una lista de rutas. Si desaparecen al menos 10 archivos y el 20 % del conjunto, se bloquea el proceso. Para aceptar una reorganización grande, revisa el diff y tus copias y usa un nuevo directorio de informes. La referencia no sustituye un respaldo.
+
+El agente comprueba otra vez la huella en una copia temporal antes de invocar build.py. Admite las ocho recetas de compilación. La opción --target selecciona windows o linux en Unity y Godot. Las compilaciones ejecutan código con los permisos del usuario, pueden acceder a la red y no están aisladas por el script. Revisa las dependencias y usa una VM separada. El modo Docker de vigilancia nunca compila. La ruta directa build.py sigue siendo independiente de estas comprobaciones.
+
+Solo entrega el ZIP con su suma después de revisar el paquete. El log de compilación se guarda como build.log y puede contener información privada. Si se rechaza una salida, las compilaciones anteriores siguen presentes. Comprueba el campo package del informe actual. La protección no cubre dependencias descargadas durante el proceso ni otros archivos que genere un script fuera del directorio de salida.
+
+### Qué puede detectar
+
+- Conflictos Git, GUID de Unity duplicados, algunos secretos y operaciones destructivas. Verifica sintaxis Python y JSON estricto en archivos de hasta 2 MiB. No realiza análisis semántico completo de todos los lenguajes.
+- Diagnóstico orientativo de errores frecuentes de C#, Android, dependencias, licencias, permisos, disco y memoria. No modifica automáticamente el código.
+- ClamAV sobre el árbol y el ZIP. Una alerta, una ejecución incompleta, firmas de más de tres días o ficheros mayores de 256 MiB impiden la entrega. El límite de análisis por contenedor comprimido es 512 MiB. Esto puede bloquear juegos y assets grandes. Considéralos pendientes de una revisión específica. Un resultado sin alertas no garantiza ausencia de malware.
+- El código de salida 2 indica bloqueo. Un aviso requiere revisión humana pero permite una compilación expresamente aprobada. Los informes detallan como máximo 400 hallazgos.
+
+### Interpretación opcional con IA local
+
+En la VM con Python puedes instalar llama-cpp-python para CPU y añadir `--model /ruta/modelo-chat.gguf` al comando de revisión. Proporciona un modelo de confianza fuera del proyecto. No se incluye ni se descarga un modelo. El asistente recibe hasta 15 hallazgos resumidos y genera recomendaciones cuando hay incidencias. No recibe el código completo, no tiene herramientas y no puede cambiar la decisión del agente. El contenedor básico no incluye este extra. Ajusta el tamaño del modelo a la memoria libre real. El informe conserva las sugerencias como texto sin ejecutarlas.

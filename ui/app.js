@@ -132,7 +132,7 @@ function detail(r){
   try{await navigator.clipboard.writeText(r[k]);e.target.textContent='Copiado ✓'}
   catch{const input=$('links').querySelector('input');input.hidden=false;input.value=r[k];input.select()}
  };
- const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15'],['Personalizar','profile'],['Agentes','agents'],['Ficha','card']];
+ const tabs=[['Commits','commits?limit=15'],['Ramas','branches?limit=15'],['Incidencias','issues?type=issues&state=open&limit=15'],['PR','pulls?state=open&limit=15'],['Versiones','releases?limit=15'],['Personalizar','profile'],['Agentes','agents'],['Ficha','card'],['Revisión','guard']];
  $('tabs').innerHTML=tabs.map(([t],i)=>'<button data-tab="'+i+'">'+t+'</button>').join('');
  async function show(i){
   releaseMedia();const run=++detailSeq;
@@ -140,6 +140,7 @@ function detail(r){
   $('results').textContent='Consultando…';
   try{
    if(i===6){await agents(r,run);return}
+   if(i===8){guardView(r);return}
    if(i===7){await projectCard(r,run);return}
    if(i===5){await profile(r,root,run);return}
    const data=await api('/repos'+root+'/'+tabs[i][1]);
@@ -154,7 +155,7 @@ function detail(r){
   }catch{if(run===detailSeq)$('results').textContent='Sección no disponible. Revisa los permisos o abre el proyecto en Forgejo.'}
  }
  $('tabs').onclick=e=>{if(e.target.dataset.tab)show(+e.target.dataset.tab)};
- $('tabs').prepend($('tabs').querySelector('[data-tab="7"]'),$('tabs').querySelector('[data-tab="6"]'));
+ $('tabs').prepend($('tabs').querySelector('[data-tab="7"]'),$('tabs').querySelector('[data-tab="6"]'),$('tabs').querySelector('[data-tab="8"]'));
  $('detail').showModal();show(7);
 }
 
@@ -408,3 +409,29 @@ async function agents(current,run){
  await refresh();
 }
 load();
+
+function guardView(repo){
+ const area=$('results');
+ area.innerHTML='<div class="summary"><p>GITFREE GUARD · CPU</p><h2>Revisión de '+esc(repo.full_name)+'</h2><p>Abre el report.json del agente local. El archivo se lee solo en tu navegador. Verifica la huella y la fecha antes de usarlo.</p></div><label class="guardInput">Cargar informe<input id="guardFile" type="file" accept=".json,application/json"></label><div id="guardResult" aria-live="polite"></div>';
+ const result=$('guardResult');
+ $('guardFile').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  try{
+   if(file.size>5*1024*1024)throw Error();
+   const d=JSON.parse(await file.text());
+   if(!Array.isArray(d.issues)||!d.counts||!['BLOQUEADO','REVISAR','SIN ALERTAS'].includes(d.status)||!d.utc)throw Error();
+   const badge=d.status==='BLOQUEADO'?'danger':d.status==='REVISAR'?'warn':'ok';
+   result.innerHTML='<div class="guardState '+badge+'"><strong>'+esc(d.status)+'</strong><p>'+esc(d.project)+' · '+esc(d.utc)+'</p><p>'+esc(d.files??0)+' archivos · '+esc(d.counts.BLOQUEO)+' bloqueos · '+esc(d.counts.AVISO)+' avisos</p></div>'+
+    '<p>'+esc(d.engine||'Sin datos de ClamAV')+'</p><code>'+esc(d.digest||'Sin huella')+'</code>'+
+    (d.package?'<p>'+esc(d.package)+'</p>':'')+
+    (d.advice?'<details><summary>Diagnóstico local · revisar antes de aplicar</summary><code>'+esc(d.advice)+'</code></details>':'')+
+    '<select aria-label="Filtrar resultados" id="guardFilter"><option value="">Todos</option><option>BLOQUEO</option><option>AVISO</option></select><div id="guardIssues"></div>';
+   const filter=result.querySelector('select');
+   filter.onchange=()=>{
+    result.querySelector('#guardIssues').innerHTML=d.issues.slice(0,400).filter(i=>!filter.value||i.level===filter.value).map(i=>'<div class="guardIssue"><strong>'+esc(i.level)+' · '+esc(i.path)+(i.line?' · L'+esc(i.line):'')+'</strong><p>'+esc(i.message)+'</p></div>').join('')||'<p>Sin resultados en esta selección.</p>';
+   };
+   filter.onchange();
+  }catch{result.textContent='Informe inválido o mayor de 5 MiB.'}
+ };
+}

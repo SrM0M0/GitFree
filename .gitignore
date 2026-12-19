@@ -5,3 +5,6 @@ backups/
 *.db*
 *.tar.gz
 artifacts/
+
+reports/
+__pycache__/

@@ -49,6 +49,13 @@ with sync_playwright() as pw:
   p.wait_for_timeout(200)
   p.screenshot(path=f'GitFree-Agentes-{w}.png')
   assert p.evaluate("document.getElementById('detail').scrollWidth<=document.getElementById('detail').clientWidth")
+  p.locator('[data-tab="8"]').click()
+  report={'project':'Sierra','utc':'2026-12-19T10:00:00Z','status':'BLOQUEADO','counts':{'BLOQUEO':1,'AVISO':0},'files':27,'issues':[{'level':'BLOQUEO','path':'<img src=x>','line':7,'message':'Conflicto Git pendiente'}]}
+  p.set_input_files('#guardFile',{'name':'report.json','mimeType':'application/json','buffer':json.dumps(report).encode()})
+  p.wait_for_selector('.guardIssue')
+  assert p.locator('#guardIssues img').count()==0
+  p.select_option('#guardFilter','AVISO')
+  assert p.locator('.guardIssue').count()==0
   p.locator('[data-tab="2"]').click()
   p.keyboard.press('Escape')
   p.locator('[data-view="0"]').click()

@@ -121,3 +121,9 @@ dialog{max-width:94vw}
 #proposal{padding:14px 0}
 #proposal p{margin:6px 0}
 #results #comparePR,#results #reviewPR{padding:12px;border:0;background:var(--wash);border-radius:8px;margin:12px 0;font-weight:600}
+.guardInput,.guardState,.guardIssue{display:grid;gap:6px;margin:12px 0;padding:14px;border:1px solid var(--stroke);border-radius:10px}
+.guardState strong{font-size:20px;color:var(--accent)}
+.guardState.danger strong{color:#e76669}
+.guardState.warn strong{color:var(--gold)}
+.guardInput input{min-width:0;width:100%}
+.guardIssue{margin:8px 0}

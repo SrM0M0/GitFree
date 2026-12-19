@@ -1,0 +1,32 @@
+services:
+  guard:
+    build:
+      context: .
+      dockerfile: guard/Dockerfile
+    user: "${GF_UID:-1000}:${GF_GID:-1000}"
+    command: ["--watch", "${GF_INTERVAL:-1800}"]
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: ${GF_GUARD_RAM:-8g}
+    cpus: "${GF_GUARD_CPUS:-4}"
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=1g
+    volumes:
+      - type: bind
+        source: ${GF_SOURCE:?Define GF_SOURCE}
+        target: /project
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${GF_REPORTS:?Define GF_REPORTS}
+        target: /reports
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${GF_SIGNATURES:-/var/lib/clamav}
+        target: /var/lib/clamav
+        read_only: true
+        bind: {create_host_path: false}
